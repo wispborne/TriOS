@@ -9,7 +9,6 @@ All-in-one Starsector launcher, mod manager, and toolkit. Flutter desktop app â€
 ## Claude Directive
 
 - Focus on human-readable output. Do not use jargon.
-- Check with the user first if you're not Opus 4.6 and offer to switch using `/model claude-opus-4-6[1m]`.
 - Use the `idea` connector when available.
 - Avoid Powershell when possible. Allow the user to verify changes manually; don't run the app yourself. The one exception is the `trios-smoke` skill, which runs TriOS in a sandbox away from the real settings, mods and game.
 - Do not update changelog.md without express permission.
@@ -92,6 +91,9 @@ Feature work is planned with OpenSpec, under `openspec/`:
 - Align widgets using an 8.0 dip grid.
 - Use the new `spacing` parameter on `Row`/`Column` instead of `SizedBox` separators when spacing is even.
 - Instead of using `tooltip`, use `MovingTooltipWidget.text`.
+- Reuse language from TriOS ideally, or from how things are worded on popular programs before 2020.
+  - Avoid creating new language for user-facing UI. For example, say "Unable to save." instead of "Could not save".
+  - Present new user-facing text to the user for approval.
 
 ## Common Widgets
 
@@ -400,3 +402,7 @@ The five default triage names, written as a `Status:` line in a change's `propos
 ### Domain docs
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### QA plans
+
+One plan per area of the app, in `docs/qa/<area>.md`: what a user can do there and what should happen. Each has a scripted test in `integration_test/<area>_test.dart`, run in the `trios-smoke` sandbox, and run reports in `docs/qa/runs/`. See `docs/qa/README.md`. After changing an area that has a plan, run its scripted test.

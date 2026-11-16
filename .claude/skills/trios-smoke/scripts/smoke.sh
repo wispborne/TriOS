@@ -5,7 +5,9 @@
 #   smoke.sh test    <dir> <integration_test file> [flutter test options]
 #   smoke.sh live    <dir>                  start a live session (returns when it is ready)
 #   smoke.sh do      <dir> <command> [key=value]...   send one command to the live session
+#   smoke.sh run     <dir> <command> [key=value]... -- <command> ...   send several, stopping at the first that fails
 #   smoke.sh stop    <dir>                  end the live session
+#   smoke.sh sheets  <dir>                  put the pictures in out/ on a few sheets, four to a sheet
 #   smoke.sh destroy <dir>                  remove the sandbox
 #
 # <dir> is the sandbox folder. `sandbox` options are those of sandbox.dart.
@@ -32,7 +34,7 @@ esac
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
 
 cmd="${1:-}"; [ $# -gt 0 ] && shift
-[ -n "$cmd" ] || die "usage: smoke.sh sandbox|test|live|do|stop|destroy <dir> ..."
+[ -n "$cmd" ] || die "usage: smoke.sh sandbox|test|live|do|run|stop|sheets|destroy <dir> ..."
 [ $# -gt 0 ] || die "$cmd needs the sandbox folder"
 mkdir -p "$(dirname "$1")" 2>/dev/null
 BOX="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; shift
@@ -55,6 +57,11 @@ run_flutter_test() {
   TRIOS_DATA_DIR="$(native "$BOX/data")" TRIOS_SMOKE_OUT="$(native "$OUT")" \
     "${FLUTTER[@]}" test "$@" -d "$DEVICE"
 }
+
+# Percent-encodes every byte of a value for a URL. Left to curl, Git Bash
+# rewrites a value that starts with / into a Windows path (`key name=/`), and
+# Windows curl mangles characters outside ASCII (`text="Show…"`).
+urlencode() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n' | sed 's/\(..\)/%\1/g'; }
 
 live_port() { sed -n 's/.*"port": *\([0-9]*\).*/\1/p' "$OUT/live.json" 2>/dev/null; }
 live_pid() { sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' "$OUT/live.json" 2>/dev/null; }
@@ -96,11 +103,17 @@ case "$cmd" in
     # Pictures from an earlier run would pass for this run's.
     rm -f "$OUT/result.json" "$OUT"/*.png
     # Everything goes to run.log. Only the build and the steps are shown here.
+    began=$(date +%s)
     run_flutter_test "$@" 2>&1 | tee "$OUT/run.log" \
       | grep -a --line-buffered '^TRIOS_SMOKE \(started\|step\)\|Building .* application\|Built '
     status=${PIPESTATUS[0]}
     echo
     echo "---- result ----"
+    echo "whole run: $(( $(date +%s) - began )) s, build and start included"
+    if grep -aq '^TRIOS_SMOKE time:' "$OUT/run.log"; then
+      echo "slowest steps:"
+      grep -a '^TRIOS_SMOKE time:' "$OUT/run.log" | sed 's/^TRIOS_SMOKE time: *//' | sort -rn | head -n 5 | sed 's/^/  /'
+    fi
     if grep -aq 'error MSB\|Build process failed\|Compilation failed\|Error: ' "$OUT/run.log" && ! grep -aq 'TRIOS_SMOKE started' "$OUT/run.log"; then
       echo "The build failed, so TriOS never started:"
       grep -a 'error MSB\|Build process failed\|Compilation failed\|Error: ' "$OUT/run.log" | cut -c1-400 | head -n 10
@@ -140,13 +153,44 @@ case "$cmd" in
     [ -n "$port" ] || die "no live session in $BOX. Start one with: smoke.sh live $BOX"
     [ $# -gt 0 ] || set -- help
     name="$1"; shift
-    args=()
-    for pair in "$@"; do args+=(--data-urlencode "$pair"); done
-    answer="$(curl -sS --max-time 180 -G "http://127.0.0.1:$port/$name" "${args[@]}")" \
+    query=""
+    for pair in "$@"; do
+      key="${pair%%=*}"; value=""
+      [ "$pair" != "$key" ] && value="${pair#*=}"
+      query="$query${query:+&}$key=$(urlencode "$value")"
+    done
+    answer="$(curl -sS --max-time 180 "http://127.0.0.1:$port/$name?$query")" \
       || die "the live session did not answer. Output: $OUT/live.log"
     echo "$answer"
     # A command that failed is a failed exit code, so `a && b` stops at it.
     case "$answer" in FAILED*) exit 1 ;; esac
+    ;;
+
+  run)
+    # Several commands in one call, with -- between them:
+    #   smoke.sh run <dir> tap text=Tool -- wait ms=300 -- screen kind=field
+    # They run in order and stop at the first that fails. One call costs one
+    # start of bash and curl, where `do` costs that for every command.
+    need_box
+    port="$(live_port)"
+    [ -n "$port" ] || die "no live session in $BOX. Start one with: smoke.sh live $BOX"
+    [ $# -gt 0 ] || die "run needs commands, with -- between them"
+    query=""; number=0; first=1
+    for arg in "$@"; do
+      if [ "$arg" = "--" ]; then number=$((number + 1)); first=1; continue; fi
+      if [ "$first" = 1 ]; then
+        # The command's own name. `_` cannot clash with something it takes.
+        key="_"; value="$arg"; first=0
+      else
+        key="${arg%%=*}"; value=""
+        [ "$arg" != "$key" ] && value="${arg#*=}"
+      fi
+      query="$query${query:+&}$number.$key=$(urlencode "$value")"
+    done
+    answer="$(curl -sS --max-time 900 "http://127.0.0.1:$port/batch?$query")" \
+      || die "the live session did not answer. Output: $OUT/live.log"
+    echo "$answer"
+    case "$answer" in *$'\n'FAILED*|FAILED*) exit 1 ;; esac
     ;;
 
   stop)
@@ -163,7 +207,15 @@ case "$cmd" in
       for _ in $(seq 1 10); do pid_is_trios "$pid" || break; sleep 1; done
     fi
     rm -f "$OUT/live.json"
+    # The test run ends without TriOS's own shutdown, so its lock file stays
+    # and the next start would report a crash. This was a normal stop.
+    rm -f "$BOX/data/running.lock"
     echo "live session stopped"
+    ;;
+
+  sheets)
+    # Four pictures to a sheet, each with its file name.
+    "${DART[@]}" "$(native "$HERE/sheets.dart")" "$(native "$OUT")"
     ;;
 
   *) die "unknown command $cmd" ;;

@@ -21,6 +21,19 @@ import 'package:trios/utils/util.dart';
 /// number strip it via [StringExt.toDoubleOrNullAllowingJavaSuffix].
 final _javaNumberLiteral = RegExp(r'^\s*(-?\d+(?:\.\d+)?)[fFdD]\s*$');
 
+/// Smoke tests set this so a test never opens the user's real browser or file
+/// manager. The link or path is passed here and nothing is opened.
+void Function(String target)? openExternallyOverride;
+
+void _openExternally(String target) {
+  final override = openExternallyOverride;
+  if (override != null) {
+    override(target);
+  } else {
+    OpenFilex.open(target);
+  }
+}
+
 extension DoubleExt on double {
   String bytesAsReadableMB() => "${(this / 1000000).toStringAsFixed(3)} MB";
 
@@ -216,7 +229,7 @@ extension StringExt on String {
   }
 
   void openAsUriInBrowser() {
-    OpenFilex.open(this);
+    _openExternally(this);
   }
 
   String truncate(int maxLength, {String ellipsis = '…'}) {
@@ -755,7 +768,7 @@ extension DirectoryExt on Directory {
   }
 
   void openInExplorer() {
-    OpenFilex.open(path);
+    _openExternally(path);
   }
 
   /// Moves the directory to [destDir]. If [destDir] already exists, it is first renamed

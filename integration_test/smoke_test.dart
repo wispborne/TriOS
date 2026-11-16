@@ -28,8 +28,9 @@ void main() {
     for (final tool in TriOSTools.values) {
       await s.step('${tool.name} tab opens', () async {
         await s.openTab(tool);
-        // Long enough for a page to read its data from disk.
-        await s.wait(const Duration(seconds: 3));
+        // Until the page has read its data from disk. A page that is still
+        // loading keeps writing to the log.
+        await s.waitUntilLogIsQuiet();
         await s.shot('${(number++).toString().padLeft(2, '0')}-${tool.name}');
       });
     }

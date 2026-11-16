@@ -25,6 +25,7 @@
   - Game paths on settings page now apply correctly again.
   - Changelogs now download more efficiently.
   - Ship credit cost column now sorts numbers correctly.
+  - Mod category menu item could only be toggled once.
 - Changed
   - Default ship viewer background is now space4 (darker).
   - You may now hit `/` to focus the searchbar on all pages.

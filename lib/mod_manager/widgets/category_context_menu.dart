@@ -21,13 +21,18 @@ ContextMenu buildCategoryCellContextMenu({
   required WidgetRef ref,
   required BuildContext context,
 }) {
-  final store = ref.read(categoryManagerProvider).value;
+  final store = ref
+      .read(categoryManagerProvider)
+      .value;
   if (store == null) {
     return ContextMenu(entries: []);
   }
 
   return ContextMenu(
-    maxHeight: MediaQuery.of(context).size.height * 0.8,
+    maxHeight: MediaQuery
+        .of(context)
+        .size
+        .height * 0.8,
     entries: buildCategoryMenuItems(modId: modId, ref: ref, context: context),
     padding: const EdgeInsets.all(8.0),
   );
@@ -45,11 +50,11 @@ List<ContextMenuEntry> buildCategoryMenuItems({
   final primaryId = assignments
       .firstWhere(
         (a) => a.isPrimary,
-        orElse: () => const ModCategoryAssignment(categoryId: ''),
-      )
+    orElse: () => const ModCategoryAssignment(categoryId: ''),
+  )
       .categoryId;
   final primaryCategory = allCategories.firstWhereOrNull(
-    (c) => c.id == primaryId,
+        (c) => c.id == primaryId,
   );
   final mod = ref.read(AppState.mods).firstWhere((mod) => mod.id == modId);
   return [
@@ -65,14 +70,15 @@ List<ContextMenuEntry> buildCategoryMenuItems({
       ...allCategories
           .where((c) => assignedIds.contains(c.id))
           .map(
-            (category) => MenuItem(
+            (category) =>
+            MenuItem(
               label: category.name,
               icon: category.id == primaryId ? Icons.check : null,
               onSelected: () {
                 notifier.setPrimaryCategory(modId, category.id);
               },
             ),
-          ),
+      ),
       const MenuDivider(),
       MenuHeader(
         text: primaryCategory != null
@@ -113,19 +119,20 @@ List<ContextMenuEntry> buildCategoryMenuItems({
     const MenuDivider(),
     MenuHeader(text: 'Choose Categories'),
     ...allCategories.map((category) {
-      final isAssigned = assignedIds.contains(category.id);
-      return CheckableMenuItem(
+      late final CheckableMenuItem item;
+      item = CheckableMenuItem(
         label: category.name,
         leading: _buildCategoryLeading(category),
-        isChecked: isAssigned,
+        isChecked: assignedIds.contains(category.id),
         onSelected: () {
-          if (isAssigned) {
-            notifier.removeCategoryFromMod(modId, category.id);
-          } else {
+          if (item.isChecked) {
             notifier.addCategoryToMod(modId, category.id);
+          } else {
+            notifier.removeCategoryFromMod(modId, category.id);
           }
         },
       );
+      return item;
     }),
   ];
 }
@@ -137,7 +144,10 @@ ContextMenu buildCategoryBatchContextMenu({
   required BuildContext context,
 }) {
   return ContextMenu(
-    maxHeight: MediaQuery.of(context).size.height * 0.8,
+    maxHeight: MediaQuery
+        .of(context)
+        .size
+        .height * 0.8,
     entries: buildCategoryBatchMenuEntries(
       modIds: modIds,
       ref: ref,
@@ -155,7 +165,9 @@ List<ContextMenuEntry> buildCategoryBatchMenuEntries({
   required BuildContext context,
   bool includeHeader = true,
 }) {
-  final store = ref.read(categoryManagerProvider).value;
+  final store = ref
+      .read(categoryManagerProvider)
+      .value;
   if (store == null) return [];
 
   final notifier = ref.read(categoryManagerProvider.notifier);
@@ -165,7 +177,7 @@ List<ContextMenuEntry> buildCategoryBatchMenuEntries({
   Set<String> assignedToAllIds() {
     if (modIds.isEmpty) return {};
     final sets = modIds.map(
-      (id) =>
+          (id) =>
           notifier.getAssignmentsForMod(id).map((a) => a.categoryId).toSet(),
     );
     return sets.reduce((a, b) => a.intersection(b));
@@ -180,13 +192,14 @@ List<ContextMenuEntry> buildCategoryBatchMenuEntries({
     ],
     MenuHeader(text: 'Set Primary Category'),
     ...allCategories.map(
-      (category) => MenuItem(
-        label: category.name,
-        leading: _buildCategoryLeading(category),
-        onSelected: () {
-          notifier.moveModsToCategory(modIds.toList(), category.id);
-        },
-      ),
+          (category) =>
+          MenuItem(
+            label: category.name,
+            leading: _buildCategoryLeading(category),
+            onSelected: () {
+              notifier.moveModsToCategory(modIds.toList(), category.id);
+            },
+          ),
     ),
     const MenuDivider(),
     MenuItem(
@@ -199,21 +212,24 @@ List<ContextMenuEntry> buildCategoryBatchMenuEntries({
     const MenuDivider(),
     MenuHeader(text: 'Choose Categories'),
     ...allCategories.map((category) {
-      final isAssigned = commonIds.contains(category.id);
-      return CheckableMenuItem(
+      // The menu stays open after a click, so follow the checkbox's current
+      // state rather than the state when the menu was opened.
+      late final CheckableMenuItem item;
+      item = CheckableMenuItem(
         label: category.name,
         leading: _buildCategoryLeading(category),
-        isChecked: isAssigned,
+        isChecked: commonIds.contains(category.id),
         onSelected: () {
           for (final modId in modIds) {
-            if (isAssigned) {
-              notifier.removeCategoryFromMod(modId, category.id);
-            } else {
+            if (item.isChecked) {
               notifier.addCategoryToMod(modId, category.id);
+            } else {
+              notifier.removeCategoryFromMod(modId, category.id);
             }
           }
         },
       );
+      return item;
     }),
   ];
 }
@@ -255,12 +271,10 @@ Widget? _buildCategoryLeading(Category category) {
   );
 }
 
-List<ContextMenuEntry> buildCategoryContextMenuEntries(
-  BuildContext context,
-  WidgetRef ref,
-  Category category,
-  Mod mod,
-) {
+List<ContextMenuEntry> buildCategoryContextMenuEntries(BuildContext context,
+    WidgetRef ref,
+    Category category,
+    Mod mod,) {
   final notifier = ref.read(categoryManagerProvider.notifier);
 
   void onBrowseAllSelected() {
@@ -286,36 +300,39 @@ List<ContextMenuEntry> buildCategoryContextMenuEntries(
         final controller = TextEditingController(text: category.name);
         showDialog(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text('Rename "${category.name}"'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Category name'),
-              onSubmitted: (value) {
-                if (value.trim().isNotEmpty) {
-                  notifier.updateCategory(category.id, name: value.trim());
-                }
-                Navigator.of(dialogContext).pop();
-              },
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+          builder: (dialogContext) =>
+              AlertDialog(
+                title: Text('Rename "${category.name}"'),
+                content: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Category name'),
+                  onSubmitted: (value) {
+                    if (value
+                        .trim()
+                        .isNotEmpty) {
+                      notifier.updateCategory(category.id, name: value.trim());
+                    }
+                    Navigator.of(dialogContext).pop();
+                  },
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final value = controller.text.trim();
+                      if (value.isNotEmpty) {
+                        notifier.updateCategory(category.id, name: value);
+                      }
+                      Navigator.of(dialogContext).pop();
+                    },
+                    child: const Text('Rename'),
+                  ),
+                ],
               ),
-              TextButton(
-                onPressed: () {
-                  final value = controller.text.trim();
-                  if (value.isNotEmpty) {
-                    notifier.updateCategory(category.id, name: value);
-                  }
-                  Navigator.of(dialogContext).pop();
-                },
-                child: const Text('Rename'),
-              ),
-            ],
-          ),
         );
       },
     ),
@@ -353,17 +370,20 @@ List<ContextMenuEntry> buildCategoryContextMenuEntries(
             notifier.updateCategory(category.id, clearIcon: true);
           },
         ),
-        ..._getUnusedIcons(ref.read(categoryManagerProvider).value, category)
+        ..._getUnusedIcons(ref
+            .read(categoryManagerProvider)
+            .value, category)
             .take(10)
             .map(
-              (icon) => _CategoryIconMenuItem(
+              (icon) =>
+              _CategoryIconMenuItem(
                 categoryIcon: icon,
                 isSelected: category.icon == icon,
                 onSelected: () {
                   notifier.updateCategory(category.id, icon: icon);
                 },
               ),
-            ),
+        ),
         MenuItem(
           label: 'All icons…',
           icon: Icons.apps,
@@ -396,11 +416,10 @@ final class _CategoryColorMenuItem extends ContextMenuItem<void> {
   });
 
   @override
-  Widget builder(
-    BuildContext context,
-    ContextMenuState menuState, [
-    FocusNode? focusNode,
-  ]) {
+  Widget builder(BuildContext context,
+      ContextMenuState menuState, [
+        FocusNode? focusNode,
+      ]) {
     final isFocused = menuState.focusedEntry == this;
     final theme = Theme.of(context);
     final background = theme.colorScheme.surfaceContainerLow;
@@ -455,11 +474,10 @@ final class _CategoryIconMenuItem extends ContextMenuItem<void> {
   });
 
   @override
-  Widget builder(
-    BuildContext context,
-    ContextMenuState menuState, [
-    FocusNode? focusNode,
-  ]) {
+  Widget builder(BuildContext context,
+      ContextMenuState menuState, [
+        FocusNode? focusNode,
+      ]) {
     final isFocused = menuState.focusedEntry == this;
     final theme = Theme.of(context);
     final background = theme.colorScheme.surfaceContainerLow;

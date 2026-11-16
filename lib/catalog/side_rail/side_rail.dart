@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 import 'package:trios/catalog/side_rail/side_rail_panel.dart';
@@ -12,6 +14,10 @@ const double kSideRailContentMinWidth = 390;
 
 /// Width of the vertical tab rail on the right edge.
 const double kSideRailStripWidth = 32;
+
+/// Width of the bar between the content and the panel that is dragged to
+/// resize the panel.
+const double _kDividerThickness = 16;
 
 /// IDE-style right-side rail with a collapsible tool panel.
 ///
@@ -61,8 +67,27 @@ class _SideRailState extends State<SideRail> {
     super.dispose();
   }
 
+  /// The panel width to use when [railWidth] is all the room there is: the
+  /// width the parent asked for, cut down so the content keeps
+  /// [kSideRailContentMinWidth]. A panel saved wide in a big window would
+  /// otherwise squeeze the content out of a small one. It is never cut below
+  /// [kSideRailPanelMinWidth].
+  double _panelWidthThatFits(double railWidth) {
+    if (!railWidth.isFinite) return widget.panelWidth;
+    final roomForPanel =
+        railWidth -
+        kSideRailStripWidth -
+        widget.railSpacing -
+        _kDividerThickness -
+        kSideRailContentMinWidth;
+    return math.min(
+      widget.panelWidth,
+      math.max(roomForPanel, kSideRailPanelMinWidth),
+    );
+  }
+
   /// Build (or rebuild) the split controller when panel identity or width changes.
-  void _ensureController() {
+  void _ensureController(double panelWidth) {
     final openId = widget.openPanelId;
     if (openId == null) {
       _controller?.dispose();
@@ -75,7 +100,7 @@ class _SideRailState extends State<SideRail> {
     // If already wired for this panel+width, reuse.
     if (_controller != null &&
         _wiredPanelId == openId &&
-        _wiredPanelWidth == widget.panelWidth) {
+        _wiredPanelWidth == panelWidth) {
       return;
     }
 
@@ -83,16 +108,23 @@ class _SideRailState extends State<SideRail> {
     _controller = MultiSplitViewController(
       areas: [
         Area(id: 'content', flex: 1, min: kSideRailContentMinWidth),
-        Area(id: 'panel', size: widget.panelWidth),
+        Area(id: 'panel', size: panelWidth),
       ],
     );
     _wiredPanelId = openId;
-    _wiredPanelWidth = widget.panelWidth;
+    _wiredPanelWidth = panelWidth;
   }
 
   @override
   Widget build(BuildContext context) {
-    _ensureController();
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildRail(context, _panelWidthThatFits(constraints.maxWidth)),
+    );
+  }
+
+  Widget _buildRail(BuildContext context, double panelWidth) {
+    _ensureController(panelWidth);
     final theme = Theme.of(context);
 
     final openId = widget.openPanelId;
@@ -107,7 +139,7 @@ class _SideRailState extends State<SideRail> {
         ? widget.contentBuilder(context)
         : MultiSplitViewTheme(
             data: MultiSplitViewThemeData(
-              dividerThickness: 16,
+              dividerThickness: _kDividerThickness,
               dividerPainter: DividerPainters.dashed(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
                 highlightedColor: theme.colorScheme.onSurface,
@@ -153,7 +185,11 @@ class _SideRailState extends State<SideRail> {
 
     if (newSize < kSideRailPanelMinWidth) {
       widget.onPanelSnapCollapsed();
-    } else if ((newSize - widget.panelWidth).abs() > 0.5) {
+    } else if ((newSize - (_wiredPanelWidth ?? widget.panelWidth)).abs() >
+        0.5) {
+      // Compared with the width the panel had, which is less than the saved
+      // width while a small window cuts it down. A click on the divider that
+      // moves nothing then saves nothing.
       widget.onPanelResized(newSize);
     }
   }

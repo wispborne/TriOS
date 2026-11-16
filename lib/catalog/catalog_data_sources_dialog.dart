@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
-import 'package:open_filex/open_filex.dart';
 import 'package:trios/catalog/catalog_extras_manager.dart';
 import 'package:trios/catalog/forum_data_manager.dart';
 import 'package:trios/catalog/catalog_manager.dart';
@@ -63,6 +62,21 @@ class _CatalogDataSourcesDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cacheDir = Constants.cacheDirPath;
+
+    // A source that finishes loading has just written its cache file. That
+    // happens right after "Clear cache" too, because the Catalog page asks
+    // for the data again. Read the files again so the rows say what is there.
+    for (final isLoading in [
+      isLoadingCatalog,
+      isLoadingForumData,
+      isLoadingCatalogExtras,
+    ]) {
+      ref.listen(isLoading, (wasLoading, isLoadingNow) {
+        if (wasLoading == true && !isLoadingNow && mounted) {
+          setState(_readSnapshots);
+        }
+      });
+    }
 
     // --- Mod Catalog state ---
     final modRepoAsync = ref.watch(browseModsNotifierProvider);
@@ -187,7 +201,7 @@ class _CatalogDataSourcesDialogState
               foregroundColor: theme.colorScheme.onSurfaceVariant,
             ),
             onPressed: () {
-              OpenFilex.open(cacheDir.path);
+              cacheDir.openInExplorer();
             },
           ),
         ),
@@ -227,7 +241,9 @@ class _CatalogDataSourcesDialogState
 
   int? _fileSize(String path) {
     try {
-      return File(path).statSync().size;
+      // A file that isn't there has no error, only a size of -1.
+      final stat = File(path).statSync();
+      return stat.type == FileSystemEntityType.notFound ? null : stat.size;
     } catch (_) {
       return null;
     }

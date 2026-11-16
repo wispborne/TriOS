@@ -107,6 +107,8 @@ List<DownloadCandidate> resolveDownloadCandidates(
             : 'Version checker ($version)',
         kind: DownloadCandidateKind.versionChecker,
         sourceHost: _hostOf(fixedUrl),
+        // Nexus pages need a login and a click before they give you the file.
+        requiresManualStep: _isNexusModsUrl(fixedUrl),
       ),
     );
   }
@@ -145,6 +147,7 @@ List<DownloadCandidate> resolveDownloadCandidates(
     (c) => c.kind == DownloadCandidateKind.versionChecker,
   );
   if (versionCheckerIndex > 0 &&
+      candidates[versionCheckerIndex].isOneClick &&
       candidates
           .take(versionCheckerIndex)
           .every((c) => _isOutdatedTrilink(c, remoteVersion?.modVersion))) {
@@ -281,6 +284,11 @@ int _confidenceRank(LlmDownloadConfidence? confidence) => switch (confidence) {
 String? _hostOf(String url) {
   final host = Uri.tryParse(url)?.host;
   return (host == null || host.isEmpty) ? null : host;
+}
+
+bool _isNexusModsUrl(String url) {
+  final host = _hostOf(url)?.toLowerCase();
+  return host == 'nexusmods.com' || (host?.endsWith('.nexusmods.com') ?? false);
 }
 
 /// One mod's required mod (e.g. "LazyLib") and whether it's already installed.

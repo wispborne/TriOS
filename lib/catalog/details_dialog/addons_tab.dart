@@ -227,7 +227,7 @@ class DownloadSplitButton extends StatelessWidget {
 }
 
 /// The ▾ button that lists every download for a mod.
-class OtherDownloadOptionsButton extends StatelessWidget {
+class OtherDownloadOptionsButton extends StatefulWidget {
   final List<DownloadCandidate> candidates;
 
   /// The download button this menu belongs to, so it shows the progress.
@@ -251,14 +251,34 @@ class OtherDownloadOptionsButton extends StatelessWidget {
   });
 
   @override
+  State<OtherDownloadOptionsButton> createState() =>
+      _OtherDownloadOptionsButtonState();
+}
+
+class _OtherDownloadOptionsButtonState
+    extends State<OtherDownloadOptionsButton> {
+  // The menu gives the ▾ button the keyboard when it opens. Escape then
+  // closes the menu. Without it Escape goes to whatever is behind, which in
+  // the details dialog closes the whole dialog.
+  final _buttonFocusNode = FocusNode(debugLabel: 'Other download options');
+
+  @override
+  void dispose() {
+    _buttonFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final segmentStyle = widget.segmentStyle;
     return MenuAnchor(
+      childFocusNode: _buttonFocusNode,
       menuChildren: [
-        for (final candidate in candidates)
+        for (final candidate in widget.candidates)
           DownloadCandidateMenuItem(
             candidate: candidate,
-            target: target,
-            onSelected: () => onSelected(candidate),
+            target: widget.target,
+            onSelected: () => widget.onSelected(candidate),
           ),
       ],
       builder: (context, controller, _) {
@@ -268,15 +288,17 @@ class OtherDownloadOptionsButton extends StatelessWidget {
           message: 'Other download options',
           child: segmentStyle != null
               ? SizedBox(
-                  width: segmentWidth,
-                  height: segmentHeight,
+                  width: widget.segmentWidth,
+                  height: widget.segmentHeight,
                   child: FilledButton(
+                    focusNode: _buttonFocusNode,
                     onPressed: toggle,
                     style: segmentStyle,
                     child: const Icon(Icons.arrow_drop_down, size: 24),
                   ),
                 )
               : IconButton(
+                  focusNode: _buttonFocusNode,
                   icon: const Icon(Icons.arrow_drop_down),
                   visualDensity: VisualDensity.compact,
                   onPressed: toggle,

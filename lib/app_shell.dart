@@ -158,7 +158,7 @@ class _AppShellState extends ConsumerState<AppShell>
       File('${Constants.configDataFolderPath.path}/memory-report.txt')
           .writeAsStringSync(line, mode: FileMode.append);
     } catch (error) {
-      Fimber.w('Could not write the memory report.', ex: error);
+      Fimber.w('Unable to write the memory report.', ex: error);
     }
   }
 

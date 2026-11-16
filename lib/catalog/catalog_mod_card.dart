@@ -285,15 +285,7 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
                     ),
                   )
                 else
-                  MenuItem(
-                    label: 'Enable',
-                    leading: const Icon(Icons.visibility, size: 16),
-                    onSelected: () => setCatalogModEnabled(
-                      ref,
-                      _catalogMod.installedMod!,
-                      true,
-                    ),
-                  ),
+                  _buildEnableMenuItem(_catalogMod.installedMod!),
                 buildMenuItemToggleMuteUpdates(_catalogMod.installedMod!, ref),
                 const MenuDivider(),
               ],
@@ -647,6 +639,20 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
     //     ),
     //   ),
     // );
+  }
+
+  /// The right-click menu's Enable item. It is greyed out, and says what is
+  /// missing, while the mod needs a mod that isn't installed.
+  MenuItem _buildEnableMenuItem(Mod mod) {
+    final unmet = unmetRequirementNames(ref, mod);
+    return MenuItem(
+      label: unmet.isEmpty
+          ? 'Enable'
+          : 'Enable (requires ${unmet.join(', ')})',
+      leading: const Icon(Icons.visibility, size: 16),
+      enabled: unmet.isEmpty,
+      onSelected: () => setCatalogModEnabled(ref, mod, true),
+    );
   }
 
   /// Opens the details dialog on this mod. Previous / Next in the dialog step

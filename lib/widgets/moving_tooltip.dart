@@ -555,6 +555,26 @@ class _MovingTooltipWidgetState extends State<MovingTooltipWidget> {
     _depth = (_parentState?._depth ?? 0) + 1;
   }
 
+  @override
+  void didUpdateWidget(MovingTooltipWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The tooltip on screen was built when it opened. When its content
+    // changes while the mouse stays put, such as a filter chip's text after a
+    // click, show the new content. Tooltips made by a builder are left alone:
+    // those can be costly to build, and they open again on the next hover.
+    final newTooltip = widget.tooltipWidget;
+    if (_overlayEntry != null &&
+        newTooltip != null &&
+        !identical(newTooltip, oldWidget.tooltipWidget)) {
+      _builtTooltip = newTooltip;
+      // This runs while widgets are being built, and the tooltip is not
+      // below this widget, so it can't be redrawn until the frame is done.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _overlayEntry?.markNeedsBuild();
+      });
+    }
+  }
+
   Duration get _showDelay =>
       widget.showDelay ??
       (widget.tooltipWidgetBuilder != null

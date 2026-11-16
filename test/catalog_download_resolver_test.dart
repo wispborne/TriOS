@@ -297,6 +297,34 @@ void main() {
       expect(candidates.first.kind, DownloadCandidateKind.triosDeepLink);
     });
 
+    test('a Nexus page from the version checker is never the primary', () {
+      final candidates = resolveDownloadCandidates(
+        mod(),
+        llmMod([dl('https://github.com/x/m_1.4.0.zip')]),
+        remoteVersion: remote(
+          'https://www.nexusmods.com/starsector/mods/152?tab=files&file_id=1132',
+          version: '1.4.0',
+        ),
+      );
+
+      expect(candidates.first.kind, DownloadCandidateKind.versionChecker);
+      expect(candidates.first.requiresManualStep, isTrue);
+      expect(primaryCandidate(candidates)!.url, 'https://github.com/x/m_1.4.0.zip');
+    });
+
+    test('a Nexus page does not jump ahead of a stale trios link', () {
+      final candidates = resolveDownloadCandidates(
+        mod(),
+        llmMod([trilink('https://a.com/m.zip', version: '1.0')]),
+        remoteVersion: remote(
+          'https://www.nexusmods.com/starsector/mods/152',
+          version: '1.1',
+        ),
+      );
+
+      expect(candidates.first.kind, DownloadCandidateKind.triosDeepLink);
+    });
+
     test('nothing changes when the version checker has no download link', () {
       final candidates = resolveDownloadCandidates(
         mod(directDownload: 'https://catalog.com/mod.zip'),

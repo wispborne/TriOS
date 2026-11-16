@@ -61,6 +61,10 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
   static const String _kBrowserPanelId = 'browser';
   static const double _kDefaultPanelWidth = 500;
 
+  /// The browser panel width from which its toolbar fits both the address
+  /// box and the "Forum Dark Theme Instructions" button with its name.
+  static const double _kMinPanelWidthForNamedButton = 700;
+
   /// Null = no panel open. When the browser panel is open, equals [_kBrowserPanelId].
   String? _openPanelId;
   double _panelWidth = _kDefaultPanelWidth;
@@ -145,6 +149,18 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
         useOnDownloadStart: true,
         algorithmicDarkeningAllowed: true,
       );
+    });
+  }
+
+  /// Shows the built-in browser's current page in the address box, and
+  /// remembers it for the card highlight.
+  void _onBrowserPageChanged(WebUri? url) {
+    if (url == null || !mounted) return;
+    final address = url.toString();
+    if (address == currentUrl && urlController.text == address) return;
+    setState(() {
+      urlController.text = address;
+      currentUrl = address;
     });
   }
 
@@ -270,34 +286,38 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                 ),
                               ),
                               const SizedBox(width: 16),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 200,
-                                ),
-                                child: TriOSDropdownMenu<CatalogSortKey>(
-                                  // initialSelection doesn't follow later
-                                  // changes, so redraw when the controller
-                                  // switches the sort by itself.
-                                  key: ValueKey(catalogState.selectedSort),
-                                  initialSelection: catalogState.selectedSort,
-                                  onSelected: (value) {
-                                    catalogController.setSort(
-                                      value ?? CatalogSortKey.name,
-                                    );
-                                  },
-                                  dropdownMenuEntries: CatalogSortKey.values
-                                      .where(
-                                        (key) =>
-                                            key != CatalogSortKey.bestMatch ||
-                                            isSearching,
-                                      )
-                                      .map(
-                                        (key) => DropdownMenuEntry(
-                                          value: key,
-                                          label: key.label,
-                                        ),
-                                      )
-                                      .toList(),
+                              // Flexible so the dropdown gives way when the
+                              // browser panel leaves the toolbar little room.
+                              Flexible(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 200,
+                                  ),
+                                  child: TriOSDropdownMenu<CatalogSortKey>(
+                                    // initialSelection doesn't follow later
+                                    // changes, so redraw when the controller
+                                    // switches the sort by itself.
+                                    key: ValueKey(catalogState.selectedSort),
+                                    initialSelection: catalogState.selectedSort,
+                                    onSelected: (value) {
+                                      catalogController.setSort(
+                                        value ?? CatalogSortKey.name,
+                                      );
+                                    },
+                                    dropdownMenuEntries: CatalogSortKey.values
+                                        .where(
+                                          (key) =>
+                                              key != CatalogSortKey.bestMatch ||
+                                              isSearching,
+                                        )
+                                        .map(
+                                          (key) => DropdownMenuEntry(
+                                            value: key,
+                                            label: key.label,
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
                                 ),
                               ),
                               // Direction means nothing for Random, so its
@@ -387,8 +407,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                       ),
                                     ),
                                   )
-                                : Padding(
-                                    padding: const .only(top: 4),
+                                : _CardGridArea(
                                     child: WispAdaptiveGridView<CatalogMod>(
                                       items: displayedMods,
                                       minItemWidth: ref.watch(
@@ -649,7 +668,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                                 "Read the whole thing first!\n"
                                                 "\n1. Log in to the forum, then reopen this dialog."
                                                 "\n2. Click the button below to navigate to the theme settings."
-                                                "\n3. Next to 'Current Theme', click (change) and select 'Back n Black'.",
+                                                "\n3. Next to 'Current Theme', click (change) and select the dark theme.",
                                               ),
                                               actions: [
                                                 TextButton(
@@ -680,7 +699,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                         );
                                       }
 
-                                      return hasHiddenDarkModeTip != true
+                                      // The button with its name on it is
+                                      // only for a wide panel. In a narrow
+                                      // one it leaves no room for the
+                                      // address box, so the icon is used.
+                                      final showNamedButton =
+                                          hasHiddenDarkModeTip != true &&
+                                          _panelWidth >=
+                                              _kMinPanelWidthForNamedButton;
+                                      return showNamedButton
                                           ? OutlinedButton.icon(
                                               onPressed: onPressedDarkTheme,
                                               label: const Text(
@@ -924,12 +951,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                               }
                                             });
                                           },
-                                      onLoadStop: (controller, url) {
-                                        setState(() {
-                                          urlController.text = url.toString();
-                                          currentUrl = url.toString();
-                                        });
-                                      },
+                                      onLoadStop: (controller, url) =>
+                                          _onBrowserPageChanged(url),
+                                      // Back, Forward and pages that end in
+                                      // an error don't always report a
+                                      // finished load. Each one does change
+                                      // the history.
+                                      onUpdateVisitedHistory:
+                                          (controller, url, isReload) =>
+                                              _onBrowserPageChanged(url),
                                     ),
 
                             // Webview not supported
@@ -1115,6 +1145,45 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
 /// Unlike [PopupMenuItem], this entry has no wrapping `InkWell`, so tapping
 /// and dragging the slider do not pop the menu route. Internal state keeps
 /// the slider responsive during drags while [onChanged] writes settings.
+/// The space the card grid sits in.
+///
+/// A card needs a certain width to lay itself out. When the window is small
+/// and both side panels are open, the grid can be left with less. The cards
+/// then keep that width and are cut off on the right, where otherwise their
+/// contents would run over each other.
+class _CardGridArea extends StatelessWidget {
+  final Widget child;
+
+  const _CardGridArea({required this.child});
+
+  /// The narrowest card the "Grid item min. size" slider allows.
+  static const double _minCardWidth = 300;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const .only(top: 4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth < _minCardWidth
+              ? _minCardWidth
+              : constraints.maxWidth;
+          // The same widgets at every width, so the grid keeps its scroll
+          // position when the window crosses the limit.
+          return ClipRect(
+            child: OverflowBox(
+              alignment: .topLeft,
+              minWidth: width,
+              maxWidth: width,
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _SliderMenuEntry extends PopupMenuEntry<Never> {
   final String label;
   final String unit;

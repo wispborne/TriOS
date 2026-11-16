@@ -398,9 +398,7 @@ class CatalogPageController extends Notifier<CatalogPageState>
     }
 
     if (!_hasSeededVersionDefault && _versionGroupOptions.isNotEmpty) {
-      if (versionField != null && versionField.selected == null) {
-        versionField.setSelected(_versionGroupOptions.keys.first);
-      }
+      _selectNewestVersionIfNonePicked();
       _hasSeededVersionDefault = true;
     }
 
@@ -567,6 +565,16 @@ class CatalogPageController extends Notifier<CatalogPageState>
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   }
 
+  /// Sets the Game Version filter to the newest version, unless a version is
+  /// already picked or the catalog has no versions yet.
+  void _selectNewestVersionIfNonePicked() {
+    if (_versionGroupOptions.isEmpty) return;
+    final versionField = _versionChoiceField();
+    if (versionField != null && versionField.selected == null) {
+      versionField.setSelected(_versionGroupOptions.keys.first);
+    }
+  }
+
   StringChoiceField<CatalogMod>? _versionChoiceField() {
     final group = _filters.findGroup('version')
         as CompositeFilterGroup<CatalogMod>?;
@@ -632,8 +640,18 @@ class CatalogPageController extends Notifier<CatalogPageState>
 
   void clearAllFilters() {
     _filters.clearAll();
-    _hasSeededVersionDefault = false; // allow re-seed to newest on next build
+    // Cleared means back to the defaults, and Game Version's default is the
+    // newest version. Before the catalog has loaded there is no version to
+    // pick, so the next build picks it.
+    _hasSeededVersionDefault = _versionGroupOptions.isNotEmpty;
+    _selectNewestVersionIfNonePicked();
     _emitAfterFilterMutation();
+    // Save each locked group as it is now. Otherwise its old selection comes
+    // back on the next start.
+    final persistence = ref.read(filterGroupPersistenceProvider);
+    for (final group in _filters.groups) {
+      _filters.maybePersist(group.id, persistence);
+    }
   }
 
   void onGroupChanged(String groupId) {

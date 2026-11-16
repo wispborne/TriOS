@@ -552,6 +552,19 @@ bool _isSvgUrl(String url) {
   }
 }
 
+/// The address of a shields.io badge as a PNG, or null when [url] is not one.
+///
+/// A shields.io SVG writes its text ten times too big and scales it down. The
+/// SVG reader used here ignores that scaling, so the letters come out huge
+/// and cut off. shields.io serves every badge as a PNG too, at the same path
+/// on raster.shields.io.
+String? _shieldsBadgeAsPng(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return null;
+  if (uri.host != 'img.shields.io' && uri.host != 'shields.io') return null;
+  return uri.replace(host: 'raster.shields.io').toString();
+}
+
 /// [url] made absolute against [baseUrl], the way the post's pictures and
 /// links are.
 String resolvePostUrl(String url, String? baseUrl) =>
@@ -587,7 +600,9 @@ class _InlineImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_isSvgUrl(url)) {
+    final badgeAsPng = _shieldsBadgeAsPng(this.url);
+    final url = badgeAsPng ?? this.url;
+    if (badgeAsPng == null && _isSvgUrl(url)) {
       // Mostly badges, e.g. "Download" or "Discord" buttons. Falls back to a
       // label when the picture can't be loaded or read.
       return ConstrainedBox(

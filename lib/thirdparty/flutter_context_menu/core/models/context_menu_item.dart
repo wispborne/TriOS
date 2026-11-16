@@ -61,12 +61,17 @@ abstract base class ContextMenuItem<T> extends ContextMenuEntry {
 
   /// Handles the selection of the context menu item.
   ///
-  /// If the item has subitems, it toggles the submenu's visibility.
-  /// Otherwise, it pops the current context menu and returns the [value].
+  /// If the item has subitems and no action of its own, it toggles the
+  /// submenu's visibility. Otherwise, it pops the current context menu and
+  /// returns the [value].
+  ///
+  /// An item with subitems and an [onSelected] acts like a plain item when
+  /// clicked: the click does something, so the menu closes. Its submenu still
+  /// opens on hover.
   void handleItemSelection(BuildContext context) {
     final menuState = ContextMenuState.of(context);
 
-    if (isSubmenuItem) {
+    if (isSubmenuItem && onSelected == null) {
       _toggleSubmenu(context, menuState);
     } else if (keepMenuOpen) {
       // Don't close the menu, just fire the callback.

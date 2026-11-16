@@ -921,11 +921,17 @@ class SourceCodeSection extends StatelessWidget {
                   mainAxisSize: .min,
                   children: [
                     Text("$hostName  ", style: theme.textTheme.bodySmall),
-                    Text(
-                      url,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.textTheme.labelSmall?.color?.withValues(
-                          alpha: 0.6,
+                    // A long address is cut short with "…". Without the
+                    // Flexible it runs past the edge of the tooltip.
+                    Flexible(
+                      child: Text(
+                        url,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.textTheme.labelSmall?.color?.withValues(
+                            alpha: 0.6,
+                          ),
                         ),
                       ),
                     ),

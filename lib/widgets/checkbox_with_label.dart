@@ -59,6 +59,12 @@ class CheckboxWithLabel extends StatelessWidget {
                 tristate: tristate,
                 onChanged: onChanged,
                 activeColor: checkColor,
+                // The theme draws no tick: a filled box means ticked. A box
+                // that stands for "some of these" needs its dash drawn, or
+                // it looks the same as a ticked one.
+                checkColor: tristate && value == null
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : null,
               ),
             ),
           ),

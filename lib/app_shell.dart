@@ -248,6 +248,15 @@ class _AppShellState extends ConsumerState<AppShell>
     });
   }
 
+  /// Does nothing when TriOS runs under test code, which starts Flutter its
+  /// own way and has no scale factor to set.
+  void _setScaleFactor(double scaleFactor) {
+    final binding = WidgetsBinding.instance;
+    if (binding is ScaledWidgetsFlutterBinding) {
+      binding.scaleFactor = (_) => scaleFactor;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Set global Context, needs to be done next frame to avoid rebuilding and exploding everything
@@ -263,7 +272,7 @@ class _AppShellState extends ConsumerState<AppShell>
     ref.watch(modRecordsStore);
 
     ref.listen(appSettings.select((s) => s.windowScaleFactor), (_, newValue) {
-      ScaledWidgetsFlutterBinding.instance.scaleFactor = (_) => newValue;
+      _setScaleFactor(newValue);
       Fimber.i("Scale factor changed to $newValue");
     });
 
@@ -284,7 +293,7 @@ class _AppShellState extends ConsumerState<AppShell>
     });
 
     final savedScaleFactor = ref.read(appSettings).windowScaleFactor;
-    ScaledWidgetsFlutterBinding.instance.scaleFactor = (_) => savedScaleFactor;
+    _setScaleFactor(savedScaleFactor);
     Fimber.i("Scale factor set to $savedScaleFactor");
 
     final tabChildren = [

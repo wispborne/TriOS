@@ -202,7 +202,12 @@ void main(List<String> args) async {
   //   },
   // );
 
-  Constants.configDataFolderPath = await getApplicationSupportDirectory();
+  // Test runs set TRIOS_DATA_DIR so they never touch the real settings.
+  final dataDirOverride = Platform.environment['TRIOS_DATA_DIR'];
+  Constants.configDataFolderPath =
+      dataDirOverride != null && dataDirOverride.isNotEmpty
+      ? (Directory(dataDirOverride)..createSync(recursive: true))
+      : await getApplicationSupportDirectory();
   try {
     print("Initializing TriOS logging framework...");
     configureLogging(

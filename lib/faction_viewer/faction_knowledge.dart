@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:trios/faction_viewer/faction_manager.dart';
 import 'package:trios/faction_viewer/models/faction.dart';
+import 'package:trios/fighter_viewer/models/wing.dart';
 import 'package:trios/fighter_viewer/wings_manager.dart';
 import 'package:trios/mod_manager/homebrew_grid/wisp_grid.dart';
 import 'package:trios/mod_manager/homebrew_grid/wispgrid_group.dart';
@@ -131,7 +132,9 @@ final wingFactionKnowledgeProvider = Provider.family<FactionKnowledge, bool>((
   ref,
   onlyEnabledMods,
 ) {
-  return buildFactionKnowledge(
+  // Without <Wing>, the `?? []` makes this a list of dynamic, and the tag
+  // code below then fails when it runs.
+  return buildFactionKnowledge<Wing>(
     factions: ref.watch(mergedFactionListProvider(onlyEnabledMods)),
     items: ref.watch(wingListNotifierProvider).value ?? [],
     idOf: (wing) => wing.id,

@@ -1,8 +1,3 @@
-import 'package:dropdown_button2/dropdown_button2.dart';
-// dropdown_button2 still uses Flutter's built-in Material library, and it
-// insists on a Material ancestor of that same library — material_ui's Material
-// doesn't count. See the wrapper in _buildDropdownSubButton.
-import 'package:flutter/material.dart' as legacy_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_color/flutter_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +12,7 @@ import 'package:trios/utils/extensions.dart';
 import 'package:trios/widgets/conditional_wrap.dart';
 import 'package:trios/widgets/disable.dart';
 import 'package:trios/widgets/moving_tooltip.dart';
+import 'package:trios/widgets/popup_style_menu_anchor.dart';
 import 'package:trios/widgets/rainbow_accent_bar.dart';
 import 'package:trios/widgets/svg_image_icon.dart';
 import 'package:trios/trios/constants_theme.dart';
@@ -45,6 +41,25 @@ class ModVersionSelectionDropdown extends ConsumerStatefulWidget {
 
 class _ModVersionSelectionDropdownState
     extends ConsumerState<ModVersionSelectionDropdown> {
+  final _dropdownArrowFocusNode = FocusNode();
+  final _firstMenuItemKey = GlobalKey();
+
+  /// Gives the keyboard to the open menu without picking an item, so the
+  /// arrow keys move through its items and Escape closes it.
+  void _focusOpenMenu() {
+    // The menu's items exist only after the next frame is built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final itemContext = _firstMenuItemKey.currentContext;
+      if (itemContext != null) FocusScope.of(itemContext).requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _dropdownArrowFocusNode.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSingleVariant = widget.mod.modVariants.length == 1;
@@ -226,30 +241,35 @@ class _ModVersionSelectionDropdownState
     }
 
     //////// Multiple variants button
+    final enabledVariant = widget.mod.findFirstEnabled;
     final items = [
       if (isEnabled)
-        const DropdownItem(
-          value: null,
-          child: Text("Disable", overflow: TextOverflow.ellipsis),
+        MenuItemButton(
+          requestFocusOnHover: false,
+          onPressed: () => switchToVariant(null),
+          child: const Text("Disable", overflow: TextOverflow.ellipsis),
         ),
-      ...(widget.mod.modVariants
+      ...widget.mod.modVariants
+          .distinctBy((variant) => variant.smolId)
+          .sortedByDescending<ModVariant>((variant) => variant)
           .map(
-            (variant) => DropdownItem(
-              value: variant,
+            (variant) => MenuItemButton(
+              // The focus highlight marks the version that is enabled now,
+              // so it must not follow the mouse.
+              autofocus: variant.smolId == enabledVariant?.smolId,
+              requestFocusOnHover: false,
+              onPressed: () => switchToVariant(variant),
               child: Text(
                 variant.modInfo.version.toString(),
                 style: TextStyle(color: getGameCompatibilityTextColor(variant)),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          )
-          .distinctBy((item) => item.value?.smolId)
-          .sortedByDescending<ModVariant>((item) => item.value)),
+          ),
     ];
 
     final dropdownWidth = buttonWidth;
     final highestVersionVariant = widget.mod.modVariants.max()!;
-    final enabledVariant = widget.mod.findFirstEnabled;
     final canUpgradeVersion =
         enabledVariant != null &&
         enabledVariant.smolId != highestVersionVariant.smolId;
@@ -367,7 +387,6 @@ class _ModVersionSelectionDropdownState
                     else
                       _buildDropdownSubButton(
                         items: items,
-                        enabledVariant: enabledVariant,
                         textColor: textColor,
                         bgColor: subButtonBgColor,
                         borderColor: subButtonBorderColor,
@@ -393,38 +412,69 @@ class _ModVersionSelectionDropdownState
 
   /// Dropdown arrow sub-button that opens a version picker.
   Widget _buildDropdownSubButton({
-    required List<DropdownItem<ModVariant?>> items,
-    required ModVariant? enabledVariant,
+    required List<Widget> items,
     required Color textColor,
     required Color bgColor,
     required Color borderColor,
   }) {
-    return MovingTooltipWidget.text(
-      message: "Select a different version",
-      child: Container(
-        width: 32,
-        decoration: BoxDecoration(
-          color: bgColor,
-          border: Border(left: BorderSide(color: borderColor, width: 1)),
-        ),
-        child: legacy_material.Material(
-          type: legacy_material.MaterialType.transparency,
-          child: DropdownButton2<ModVariant?>(
-            items: items,
-            valueListenable: ValueNotifier(enabledVariant),
-            customButton: Center(
-              child: Padding(
-                padding: const .only(right: 2),
-                child: Icon(Icons.arrow_drop_down, color: textColor, size: 24),
-              ),
-            ),
-            iconStyleData: const IconStyleData(iconSize: 0),
-            underline: Container(),
-            dropdownStyleData: const DropdownStyleData(width: 120),
-            onChanged: (ModVariant? variant) async {
-              await switchToVariant(variant);
-            },
+    return Container(
+      width: 32,
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(left: BorderSide(color: borderColor, width: 1)),
+      ),
+      // Hover and click effects are drawn on the nearest Material. Without
+      // this one they would be hidden behind the Container's color.
+      child: Material(
+        type: MaterialType.transparency,
+        child: PopupStyleMenuAnchor(
+          childFocusNode: _dropdownArrowFocusNode,
+          // A click outside the menu only closes the menu.
+          consumeOutsideTap: true,
+          crossAxisUnconstrained: false,
+          style: const MenuStyle(
+            fixedSize: WidgetStatePropertyAll(Size.fromWidth(120)),
           ),
+          onOpen: _focusOpenMenu,
+          menuChildren: [
+            KeyedSubtree(key: _firstMenuItemKey, child: items.first),
+            ...items.skip(1),
+          ],
+          builder: (context, menuController, _) {
+            return InkWell(
+              focusNode: _dropdownArrowFocusNode,
+              onTap: () {
+                if (menuController.isOpen) {
+                  menuController.close();
+                } else {
+                  menuController.open();
+                }
+              },
+              // Lit up while its menu is open, the same as when it has focus.
+              child: ColoredBox(
+                color: menuController.isOpen
+                    ? Theme.of(context).focusColor
+                    : Colors.transparent,
+                child: MovingTooltipWidget.text(
+                  // Hidden while the menu is open, or it covers the first
+                  // item.
+                  message: menuController.isOpen
+                      ? null
+                      : "Select a different version",
+                  child: Center(
+                    child: Padding(
+                      padding: const .only(right: 2),
+                      child: Icon(
+                        Icons.arrow_drop_down,
+                        color: textColor,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

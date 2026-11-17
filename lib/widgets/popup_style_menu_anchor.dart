@@ -8,6 +8,13 @@ class PopupStyleMenuAnchor extends StatelessWidget {
   final Widget Function(BuildContext, MenuController, Widget?)? builder;
   final List<Widget> menuChildren;
   final MenuController? controller;
+
+  /// The focus node of the button that opens the menu. With it, opening the
+  /// menu focuses the button, and focus is back on it once the menu closes.
+  final FocusNode? childFocusNode;
+
+  /// Changes to the menu's look, applied on top of [popupMenuStyle].
+  final MenuStyle? style;
   final Offset? alignmentOffset;
   final VoidCallback? onOpen;
   final VoidCallback? onClose;
@@ -19,6 +26,8 @@ class PopupStyleMenuAnchor extends StatelessWidget {
     this.builder,
     required this.menuChildren,
     this.controller,
+    this.childFocusNode,
+    this.style,
     this.alignmentOffset,
     this.onOpen,
     this.onClose,
@@ -110,9 +119,10 @@ class PopupStyleMenuAnchor extends StatelessWidget {
         menuButtonTheme: MenuButtonThemeData(style: popupMenuItemStyle()),
       ),
       child: MenuAnchor(
-        style: popupMenuStyle(context),
+        style: style?.merge(popupMenuStyle(context)) ?? popupMenuStyle(context),
         builder: builder,
         controller: controller,
+        childFocusNode: childFocusNode,
         alignmentOffset: alignmentOffset ?? Offset.zero,
         onOpen: onOpen,
         onClose: onClose,

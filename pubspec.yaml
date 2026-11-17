@@ -29,7 +29,6 @@ dependencies:
   dart_mappable: ^4.8.0
   defer_pointer: ^0.0.2
   desktop_drop: ^0.7.1
-  dropdown_button2: ^3.1.0
   dynamic_library: ^0.9.0
   ffi: ^2.1.5
   file_picker: ^10.3.8

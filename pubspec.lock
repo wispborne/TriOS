@@ -345,14 +345,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.3"
-  dropdown_button2:
-    dependency: "direct main"
-    description:
-      name: dropdown_button2
-      sha256: "24f5b775483a9b3c508092766798c10e3f23127e66b3f4a305b5bfb59ff1debc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   dynamic_library:
     dependency: "direct main"
     description:

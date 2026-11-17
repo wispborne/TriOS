@@ -67,18 +67,21 @@ class ForceGameVersionWarningDialog extends ConsumerWidget {
         ? ""
         : "'${modsToForce.single.modInfo.nameOrId}' was made for Starsector ${modsToForce.single.modInfo.gameVersion}, but you can try running it in $currentStarsectorVersion.\n";
 
-    // Split the singleModIntro into parts to apply bold formatting to the mod name
+    // Split the singleModIntro into parts to apply bold formatting to the mod
+    // name and the game versions
+    const bold = TextStyle(fontWeight: FontWeight.bold);
     final singleModIntroParts = hasMultiple
         ? <TextSpan>[]
         : [
+            TextSpan(text: modsToForce.single.modInfo.nameOrId, style: bold),
+            const TextSpan(text: " was made for Starsector "),
             TextSpan(
-              text: modsToForce.single.modInfo.nameOrId,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              text: "${modsToForce.single.modInfo.gameVersion}",
+              style: bold,
             ),
-            TextSpan(
-              text:
-                  " was made for Starsector ${modsToForce.single.modInfo.gameVersion}, but you can try running it in $currentStarsectorVersion.\n",
-            ),
+            const TextSpan(text: ", but you can try running it in "),
+            TextSpan(text: currentStarsectorVersion, style: bold),
+            const TextSpan(text: ".\n"),
           ];
 
     return AlertDialog(
@@ -95,7 +98,7 @@ class ForceGameVersionWarningDialog extends ConsumerWidget {
                 ...singleModIntroParts, // Use the split parts here
                 TextSpan(
                   text:
-                      "${hasMultiple ? singleModIntro : ""}Simple mods like portrait packs should be fine. Game updates usually don't break mods, but it depends on the mod and the game version.\n\n",
+                      "${hasMultiple ? singleModIntro : ""}\nSimple mods like portrait packs should be fine. Game updates usually don't break mods, but it depends on the mod and the game version.\n\n",
                 ),
                 if (hasMultiple)
                   TextSpan(

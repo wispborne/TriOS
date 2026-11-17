@@ -622,7 +622,7 @@ class TriOSAppState extends ConsumerState<TriOSApp> with WindowListener {
           : ThemeMode.dark,
       debugShowCheckedModeBanner: false,
       darkTheme: currentTheme.themeData,
-      // Packages we depend on (dropdown_button2, toastification, fl_chart, ...)
+      // Packages we depend on (toastification, fl_chart, ...)
       // still use the old built-in `package:flutter/material.dart`, whose
       // Theme/ThemeData/MaterialLocalizations are different classes from
       // material_ui's. This copies our theme across so their widgets don't fall

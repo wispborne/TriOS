@@ -296,6 +296,7 @@ class BatchInstallationNotifier extends Notifier<BatchInstallation?> {
             (e) => InvalidInstallItem(
               name: e.source.uri.pathSegments.last,
               detail: e.errorDetail,
+              output: e.errorOutput,
             ),
           )
           .toList();

@@ -521,7 +521,7 @@ void main() {
       final cutOff = File(p.join(root.path, 'cut.7z'))
         ..writeAsBytesSync(whole.readAsBytesSync().sublist(0, 10000));
 
-      expect(await scanError(randomBytes), contains(notAnArchive));
+      expect(await scanError(randomBytes), notAnArchive);
       expect(await scanError(cutOff), contains(notAnArchive));
       expect(
         await scanError(webPage),
@@ -728,12 +728,15 @@ void main() {
         expect(entry.status, BatchEntryStatus.failed);
         expect(
           entry.errorDetail,
-          contains('Error: The archive is password-protected.'),
+          contains('The archive is password-protected.'),
         );
         expect(
           entry.errorDetail,
           isNot(contains('does not appear to be a valid archive')),
         );
+        // 7-Zip's own output is kept apart from the one-line message.
+        expect(entry.errorDetail, isNot(contains('7z')));
+        expect(entry.errorOutput, contains('Wrong password'));
       }
     });
 

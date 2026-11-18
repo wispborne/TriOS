@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:trios/compression/archive.dart';
+import 'package:trios/compression/seven_zip/seven_zip.dart';
 import 'package:trios/mod_manager/batch_installation/batch_installation.dart';
 import 'package:trios/mod_manager/mod_install_source.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
@@ -130,6 +131,23 @@ class BatchPreScanner {
           allModInfos: parsedModInfos,
           archiveFileList: filePaths,
         );
+    } on SevenZipArchiveException catch (e, st) {
+      // A broken download or a password is the user's to fix, not a TriOS
+      // fault, so it is logged as a warning instead of an error.
+      if (e.isProblemWithFile) {
+        Fimber.w("Unable to scan ${entry.source.path}: ${e.message}");
+      } else {
+        Fimber.e(
+          "Error scanning source ${entry.source.path}",
+          ex: e,
+          stacktrace: st,
+        );
+      }
+      entry
+        ..status = BatchEntryStatus.failed
+        ..error = e
+        ..errorDetail = e.message
+        ..errorOutput = e.details;
     } catch (e, st) {
       Fimber.e(
         "Error scanning source ${entry.source.path}",

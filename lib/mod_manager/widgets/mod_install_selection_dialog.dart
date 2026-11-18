@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:trios/mod_manager/mod_manager_extensions.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
 import 'package:trios/models/mod_variant.dart';
@@ -39,7 +40,11 @@ class InvalidInstallItem {
   final String name;
   final String? detail;
 
-  const InvalidInstallItem({required this.name, this.detail});
+  /// Tool output behind [detail], such as what 7-Zip printed. Shown below it
+  /// in a small scrolling box.
+  final String? output;
+
+  const InvalidInstallItem({required this.name, this.detail, this.output});
 }
 
 /// Dialog for choosing which mods to install from one or more archives.
@@ -477,14 +482,70 @@ class _ModInstallSelectionDialogState<T>
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: item.detail != null
-          ? Text(
-              item.detail!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+      subtitle: item.detail != null || item.output != null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                if (item.detail != null)
+                  Text(
+                    item.detail!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                if (item.output != null) _ToolOutputBox(text: item.output!),
+              ],
             )
           : null,
+    );
+  }
+}
+
+/// Raw tool output in a short box that scrolls, so a long log doesn't push
+/// the rest of the dialog away.
+class _ToolOutputBox extends StatefulWidget {
+  final String text;
+
+  const _ToolOutputBox({required this.text});
+
+  @override
+  State<_ToolOutputBox> createState() => _ToolOutputBoxState();
+}
+
+class _ToolOutputBoxState extends State<_ToolOutputBox> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 120),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Scrollbar(
+        controller: _scrollController,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          padding: const .all(8),
+          child: SelectableText(
+            widget.text,
+            style: GoogleFonts.robotoMono(
+              fontSize: 11,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

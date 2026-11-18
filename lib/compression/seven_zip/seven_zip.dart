@@ -245,13 +245,12 @@ class SevenZip implements ArchiveInterface {
     ], stdoutEncoding: utf8);
 
     if (result.exitCode != 0) {
-      throw Exception(
-        _describeArchiveError(
-          archiveFile,
-          '7z list failed (exit code: ${result.exitCode}).',
-          result.stdout?.toString(),
-          result.stderr?.toString(),
-        ),
+      throw _describeArchiveError(
+        archiveFile,
+        '7z list failed (exit code: ${result.exitCode}).',
+        result.stdout?.toString(),
+        result.stderr?.toString(),
+        fallbackMessage: 'Unable to read this archive.',
       );
     }
 
@@ -285,13 +284,12 @@ class SevenZip implements ArchiveInterface {
     ], stdoutEncoding: utf8);
 
     if (result.exitCode != 0) {
-      throw Exception(
-        _describeArchiveError(
-          archiveFile,
-          '7z extraction failed (exit code: ${result.exitCode}).',
-          result.stdout?.toString(),
-          result.stderr?.toString(),
-        ),
+      throw _describeArchiveError(
+        archiveFile,
+        '7z extraction failed (exit code: ${result.exitCode}).',
+        result.stdout?.toString(),
+        result.stderr?.toString(),
+        fallbackMessage: 'Unable to extract this archive.',
       );
     }
   }
@@ -433,13 +431,12 @@ class SevenZip implements ArchiveInterface {
         '-sccUTF-8',
       ], inArchivePaths);
       if (testResult.exitCode != 0) {
-        throw Exception(
-          _describeArchiveError(
-            archivePath,
-            '7z test failed (exit code: ${testResult.exitCode}).',
-            testResult.stdout?.toString(),
-            testResult.stderr?.toString(),
-          ),
+        throw _describeArchiveError(
+          archivePath,
+          '7z test failed (exit code: ${testResult.exitCode}).',
+          testResult.stdout?.toString(),
+          testResult.stderr?.toString(),
+          fallbackMessage: 'Unable to read this archive.',
         );
       }
     }
@@ -456,13 +453,12 @@ class SevenZip implements ArchiveInterface {
       );
 
       if (extractionResult.exitCode != 0) {
-        throw Exception(
-          _describeArchiveError(
-            archivePath,
-            '7z extraction failed (exit code: ${extractionResult.exitCode}).',
-            extractionResult.stdout?.toString(),
-            extractionResult.stderr?.toString(),
-          ),
+        throw _describeArchiveError(
+          archivePath,
+          '7z extraction failed (exit code: ${extractionResult.exitCode}).',
+          extractionResult.stdout?.toString(),
+          extractionResult.stderr?.toString(),
+          fallbackMessage: 'Unable to extract this archive.',
         );
       }
       if (extractInPlace) {
@@ -779,13 +775,12 @@ class SevenZip implements ArchiveInterface {
     ], stdoutEncoding: utf8);
 
     if (result.exitCode != 0) {
-      throw Exception(
-        _describeArchiveError(
-          archiveFile,
-          '7z list failed (exit code: ${result.exitCode}).',
-          result.stdout?.toString(),
-          result.stderr?.toString(),
-        ),
+      throw _describeArchiveError(
+        archiveFile,
+        '7z list failed (exit code: ${result.exitCode}).',
+        result.stdout?.toString(),
+        result.stderr?.toString(),
+        fallbackMessage: 'Unable to read this archive.',
       );
     }
 
@@ -993,26 +988,38 @@ class SevenZip implements ArchiveInterface {
     return results;
   }
 
-  /// Produces a user-friendly error message when 7z cannot open a file.
-  /// Reads the file's first bytes to detect if it's text/HTML instead of an archive.
-  static String _describeArchiveError(
+  /// Builds the error for a 7z command that failed on [archiveFile].
+  ///
+  /// [fallbackMessage] is the short message used when the output doesn't say
+  /// what went wrong. Reads the file's first bytes to tell if it's text or
+  /// HTML instead of an archive.
+  static SevenZipArchiveException _describeArchiveError(
     File archiveFile,
     String baseMessage,
     String? stdout,
-    String? stderr,
-  ) {
-    final buffer = StringBuffer(baseMessage);
+    String? stderr, {
+    required String fallbackMessage,
+  }) {
+    final details = StringBuffer(baseMessage);
 
     if (stderr != null && stderr.trim().isNotEmpty) {
-      buffer.writeln('\n7z stderr: ${stderr.trim()}');
+      details.writeln('\n7z stderr: ${stderr.trim()}');
     }
+
+    SevenZipArchiveException build(
+      String message, {
+      bool isFileProblem = true,
+    }) => SevenZipArchiveException(
+      message,
+      details: details.toString().trim(),
+      isProblemWithFile: isFileProblem,
+    );
 
     final output = '$stdout\n$stderr';
 
     // What 7zip says when the empty password from [_noPassword] is refused.
     if (output.contains('Wrong password')) {
-      buffer.writeln('\nError: The archive is password-protected.');
-      return buffer.toString();
+      return build('The archive is password-protected.');
     }
 
     // The rest looks at what the file holds, to say what it is if not an
@@ -1020,12 +1027,13 @@ class SevenZip implements ArchiveInterface {
     // opened the archive and failed at something else, such as a damaged file
     // inside it or a folder it can't write to, its own error says what.
     if (!output.contains('Cannot open the file as')) {
-      return buffer.toString();
+      return build(fallbackMessage, isFileProblem: false);
     }
 
+    var message = 'The file does not appear to be a valid archive.';
     try {
       final fileSize = archiveFile.lengthSync();
-      buffer.writeln(
+      details.writeln(
         '\nFile size: ${(fileSize / 1024).toStringAsFixed(1)} KB',
       );
 
@@ -1035,7 +1043,8 @@ class SevenZip implements ArchiveInterface {
         final bytesToRead = fileSize < 512 ? fileSize : 512;
         final bytes = raf.readSync(bytesToRead);
 
-        // Try to decode as UTF-8 text.
+        // Try to decode as UTF-8 text. Binary that isn't a recognized archive
+        // throws here and keeps the message above.
         try {
           final text = utf8.decode(bytes, allowMalformed: false);
           final trimmedText = text.trim().toLowerCase();
@@ -1043,24 +1052,16 @@ class SevenZip implements ArchiveInterface {
               trimmedText.startsWith('<html') ||
               trimmedText.contains('<head') ||
               trimmedText.contains('<body')) {
-            buffer.writeln(
-              '\nError: The file appears to be a web page (HTML), not an archive.',
-            );
+            message =
+                'The file appears to be a web page (HTML), not an archive.';
           } else {
-            buffer.writeln(
-              '\nError: The file appears to be a text file, not an archive.',
-            );
+            message = 'The file appears to be a text file, not an archive.';
           }
           // Show a preview of the content.
           final preview =
               text.length > 200 ? '${text.substring(0, 200)}...' : text;
-          buffer.writeln('\nDownloaded file:\n--------\n$preview');
-        } catch (_) {
-          // Not valid UTF-8 — it's binary but not a recognized archive.
-          buffer.writeln(
-            '\nError: The file does not appear to be a valid archive.',
-          );
-        }
+          details.writeln('\nDownloaded file:\n--------\n$preview');
+        } catch (_) {}
       } finally {
         raf.closeSync();
       }
@@ -1068,8 +1069,33 @@ class SevenZip implements ArchiveInterface {
       // Could not read the file at all.
     }
 
-    return buffer.toString();
+    return build(message);
   }
+}
+
+/// 7-Zip failed to read or extract an archive.
+class SevenZipArchiveException implements Exception {
+  /// One line saying what went wrong, such as "The archive is
+  /// password-protected."
+  final String message;
+
+  /// What 7-Zip printed, plus what TriOS found in the file. Shown apart from
+  /// [message], for bug reports.
+  final String details;
+
+  /// True when the file itself is the problem (not an archive, or locked with
+  /// a password), rather than TriOS or the disk. These are the user's to fix,
+  /// so they are not reported as app errors.
+  final bool isProblemWithFile;
+
+  const SevenZipArchiveException(
+    this.message, {
+    required this.details,
+    required this.isProblemWithFile,
+  });
+
+  @override
+  String toString() => '$message\n\n$details';
 }
 
 /// One item from `7z l -slt`.

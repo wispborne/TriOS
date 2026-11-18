@@ -67,6 +67,10 @@ class BatchEntry {
   Object? error;
   String? errorDetail;
 
+  /// Tool output behind [errorDetail], such as what 7-Zip printed. Shown
+  /// apart from it, for bug reports.
+  String? errorOutput;
+
   /// The install source (archive or directory). Created during scan.
   ModInstallSource? installSource;
 

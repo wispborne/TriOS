@@ -561,7 +561,7 @@ void main() {
         }),
       ], shotName: 'nomodinfo');
       expect(seen, hasLength(1), reason: 'dialogs: $seen');
-      expect(seen.single, contains("Couldn't install this file"));
+      expect(seen.single, contains("Unable to install this file"));
       expect(modFolders(), before);
       expectTidy();
     });
@@ -575,7 +575,7 @@ void main() {
         }),
       ], shotName: 'badjson');
       expect(seen, hasLength(1), reason: 'dialogs: $seen');
-      expect(seen.single, contains("Couldn't install this file"));
+      expect(seen.single, contains("Unable to install this file"));
       expect(modFolders(), before);
       expectTidy();
     });

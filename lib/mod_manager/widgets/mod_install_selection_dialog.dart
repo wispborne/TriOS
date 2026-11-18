@@ -175,8 +175,8 @@ class _ModInstallSelectionDialogState<T>
     final defaultTitle =
         widget.choices.isEmpty && widget.invalidItems.isNotEmpty
         ? (widget.invalidItems.length == 1
-              ? "Couldn't install this file"
-              : "Couldn't install these files")
+              ? "Unable to install this file"
+              : "Unable to install these files")
         : "Install $selectedCount of ${_choiceGroups.length} mods";
 
     return AlertDialog(
@@ -210,8 +210,8 @@ class _ModInstallSelectionDialogState<T>
                         padding: .only(left: 4, bottom: 4),
                         child: Text(
                           widget.invalidItems.length == 1
-                              ? "Couldn't be installed:"
-                              : "Couldn't be installed (${widget.invalidItems.length}):",
+                              ? "Unable to install:"
+                              : "Unable to install (${widget.invalidItems.length}):",
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.error,
                           ),

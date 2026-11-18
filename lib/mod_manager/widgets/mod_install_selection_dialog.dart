@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:trios/mod_manager/mod_manager_extensions.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
 import 'package:trios/models/mod_variant.dart';
@@ -183,11 +182,15 @@ class _ModInstallSelectionDialogState<T>
     return AlertDialog(
       title: Text(widget.title ?? defaultTitle),
       content: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: 400,
-          maxWidth: 700,
-          // maxHeight: 600,
-        ),
+        // With only failures, a set width like the install error dialog, so
+        // the dialog doesn't change size with the length of the reason.
+        constraints: onlyFailures
+            ? const BoxConstraints.tightFor(width: 560)
+            : const BoxConstraints(
+                minWidth: 400,
+                maxWidth: 700,
+                // maxHeight: 600,
+              ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,20 +209,29 @@ class _ModInstallSelectionDialogState<T>
                     if (widget.invalidItems.isNotEmpty) ...[
                       // Only separate from the list above when there is one;
                       // on its own the divider would just float.
-                      if (widget.choices.isNotEmpty) const Divider(height: 24),
-                      Padding(
-                        padding: .only(left: 4, bottom: 4),
-                        child: Text(
-                          widget.invalidItems.length == 1
-                              ? "Unable to install:"
-                              : "Unable to install (${widget.invalidItems.length}):",
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.error,
+                      // With only failures the title already says this.
+                      if (widget.choices.isNotEmpty) ...[
+                        const Divider(height: 24),
+                        Padding(
+                          padding: .only(left: 4, bottom: 4),
+                          child: Text(
+                            widget.invalidItems.length == 1
+                                ? "Unable to install:"
+                                : "Unable to install (${widget.invalidItems.length}):",
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
                           ),
                         ),
+                      ],
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 16,
+                        children: [
+                          for (final item in widget.invalidItems)
+                            _buildInvalidItem(item, theme),
+                        ],
                       ),
-                      for (final item in widget.invalidItems)
-                        _buildInvalidTile(item, theme),
                     ],
                   ],
                 ),
@@ -471,36 +483,34 @@ class _ModInstallSelectionDialogState<T>
     );
   }
 
-  Widget _buildInvalidTile(InvalidInstallItem item, ThemeData theme) {
-    return ListTile(
-      dense: true,
-      leading: Icon(
-        Icons.error_outline,
-        size: 18,
-        color: theme.colorScheme.error,
-      ),
-      title: Text(
-        item.name,
-        style: theme.textTheme.bodyMedium,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: item.detail != null || item.output != null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: [
-                if (item.detail != null)
-                  Text(
-                    item.detail!,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                if (item.output != null) _ToolOutputBox(text: item.output!),
-              ],
-            )
-          : null,
+  /// One file that can't be installed, laid out like a failed mod in
+  /// [ModInstallationErrorDialog]: icon and name, the reason, then the
+  /// tool's output.
+  Widget _buildInvalidItem(InvalidInstallItem item, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Icon(Icons.error_outline, color: theme.colorScheme.error),
+            Expanded(
+              child: Text(
+                item.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        if (item.detail != null) Text(item.detail!),
+        if (item.output != null) _ToolOutputBox(text: item.output!),
+      ],
     );
   }
 }
@@ -529,10 +539,12 @@ class _ToolOutputBoxState extends State<_ToolOutputBox> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      constraints: const BoxConstraints(maxHeight: 120),
+      width: double.infinity,
+      constraints: const BoxConstraints(maxHeight: 160),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(4),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: .circular(TriOSThemeConstants.cornerRadius),
       ),
       child: Scrollbar(
         controller: _scrollController,
@@ -541,11 +553,8 @@ class _ToolOutputBoxState extends State<_ToolOutputBox> {
           controller: _scrollController,
           padding: const .all(8),
           child: SelectableText(
-            widget.text,
-            style: GoogleFonts.robotoMono(
-              fontSize: 11,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            widget.text.trim(),
+            style: theme.textTheme.bodySmall,
           ),
         ),
       ),

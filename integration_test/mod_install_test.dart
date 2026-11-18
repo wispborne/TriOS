@@ -342,7 +342,7 @@ void main() {
         answer: () async {
           await s.waitFor(s.text("Unable to install this file"));
           await s.shot('install-04-broken-archive');
-          await s.tap(s.text('Cancel'));
+          await s.tap(s.text('Close'));
         },
       );
 
@@ -377,7 +377,7 @@ void main() {
               timeout: const Duration(seconds: 20),
             );
             await s.shot('install-04b-${p.basename(archive.path)}');
-            await s.tap(s.text('Cancel'));
+            await s.tap(s.text('Close'));
             await s.waitGone(s.text("Unable to install this file"));
           },
         );

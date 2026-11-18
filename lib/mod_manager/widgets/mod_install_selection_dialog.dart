@@ -172,8 +172,9 @@ class _ModInstallSelectionDialogState<T>
 
     // When nothing could be read there's nothing to "install N of M" — title it
     // as the error it is instead of "Install 0 of 0 mods".
-    final defaultTitle =
-        widget.choices.isEmpty && widget.invalidItems.isNotEmpty
+    final onlyFailures =
+        widget.choices.isEmpty && widget.invalidItems.isNotEmpty;
+    final defaultTitle = onlyFailures
         ? (widget.invalidItems.length == 1
               ? "Unable to install this file"
               : "Unable to install these files")
@@ -243,23 +244,25 @@ class _ModInstallSelectionDialogState<T>
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text("Cancel"),
+          child: Text(onlyFailures ? "Close" : "Cancel"),
         ),
-        FilledButton(
-          onPressed: selectedCount > 0
-              ? () {
-                  final tags = _selected
-                      .map((i) => widget.choices[i].tag)
-                      .toList();
-                  Navigator.of(context).pop(tags);
-                }
-              : null,
-          child: Text(
-            selectedCount == 0
-                ? 'No mods selected'
-                : "Install $selectedCount mod${selectedCount == 1 ? '' : 's'}",
+        // Nothing can be installed, so there is nothing for this button to do.
+        if (!onlyFailures)
+          FilledButton(
+            onPressed: selectedCount > 0
+                ? () {
+                    final tags = _selected
+                        .map((i) => widget.choices[i].tag)
+                        .toList();
+                    Navigator.of(context).pop(tags);
+                  }
+                : null,
+            child: Text(
+              selectedCount == 0
+                  ? 'No mods selected'
+                  : "Install $selectedCount mod${selectedCount == 1 ? '' : 's'}",
+            ),
           ),
-        ),
       ],
     );
   }

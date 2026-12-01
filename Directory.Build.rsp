@@ -1,0 +1,11 @@
+# Options MSBuild adds to every Windows build of TriOS (flutter run, flutter build, flutter test).
+# Flutter starts MSBuild without them, so it builds one native project and one C++ file at a time.
+
+# Build several native projects at the same time.
+-m
+
+# Compile several C++ files inside one project at the same time.
+-p:UseMultiToolTask=true
+
+# Share one limit on running compilers across all projects, so the two options above don't overload the machine.
+-p:EnforceProcessCountAcrossBuilds=true

@@ -5,7 +5,9 @@ import 'package:trios/fighter_viewer/models/wing.dart';
 import 'package:trios/fighter_viewer/wings_manager.dart';
 import 'package:trios/mod_manager/homebrew_grid/wisp_grid.dart';
 import 'package:trios/mod_manager/homebrew_grid/wispgrid_group.dart';
+import 'package:trios/ship_viewer/models/ship.dart';
 import 'package:trios/ship_viewer/ship_manager.dart';
+import 'package:trios/weapon_viewer/models/weapon.dart';
 import 'package:trios/weapon_viewer/weapons_manager.dart';
 
 /// Which factions know each ship, weapon or fighter wing.
@@ -104,7 +106,7 @@ final shipFactionKnowledgeProvider = Provider.family<FactionKnowledge, bool>((
   ref,
   onlyEnabledMods,
 ) {
-  return buildFactionKnowledge(
+  return buildFactionKnowledge<Ship>(
     factions: ref.watch(mergedFactionListProvider(onlyEnabledMods)),
     items: ref.watch(shipListNotifierProvider(onlyEnabledMods)).value ?? [],
     idOf: (ship) => ship.id,
@@ -118,7 +120,7 @@ final weaponFactionKnowledgeProvider = Provider.family<FactionKnowledge, bool>((
   ref,
   onlyEnabledMods,
 ) {
-  return buildFactionKnowledge(
+  return buildFactionKnowledge<Weapon>(
     factions: ref.watch(mergedFactionListProvider(onlyEnabledMods)),
     items: ref.watch(weaponListNotifierProvider(onlyEnabledMods)).value ?? [],
     idOf: (weapon) => weapon.id,

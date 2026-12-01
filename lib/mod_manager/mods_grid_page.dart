@@ -823,22 +823,37 @@ class _ModsGridState extends ConsumerState<ModsGridPage>
                                 : null,
                             child: Opacity(
                               opacity: WispGrid.lightTextOpacity,
-                              child: Text(
-                                "${bestVersion.modInfo.gameVersion ?? "(no game version)"}"
-                                "${originalGameVersion != null ? "**" : ""}",
-                                style:
-                                    compareGameVersions(
-                                          bestVersion.modInfo.gameVersion,
-                                          ref
-                                              .watch(appSettings)
-                                              .lastStarsectorVersion,
-                                        ) ==
-                                        GameCompatibility.perfectMatch
-                                    ? theme.textTheme.labelLarge
-                                    : theme.textTheme.labelLarge?.copyWith(
-                                        color: TriOSThemeConstants
-                                            .vanillaErrorColor,
+                              child: Column(
+                                mainAxisSize: .min,
+                                crossAxisAlignment: .start,
+                                children: [
+                                  Text(
+                                    bestVersion.modInfo.gameVersion ??
+                                        "(no game version)",
+                                    style:
+                                        compareGameVersions(
+                                              bestVersion.modInfo.gameVersion,
+                                              ref
+                                                  .watch(appSettings)
+                                                  .lastStarsectorVersion,
+                                            ) ==
+                                            GameCompatibility.perfectMatch
+                                        ? theme.textTheme.labelLarge
+                                        : theme.textTheme.labelLarge?.copyWith(
+                                            color: TriOSThemeConstants
+                                                .vanillaErrorColor,
+                                          ),
+                                  ),
+                                  if (originalGameVersion != null)
+                                    Opacity(
+                                      opacity: 0.6,
+                                      child: Text(
+                                        originalGameVersion,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(fontSize: 10),
                                       ),
+                                    ),
+                                ],
                               ),
                             ),
                           );
@@ -851,8 +866,11 @@ class _ModsGridState extends ConsumerState<ModsGridPage>
                       autoFitText: (mod) {
                         final info =
                             mod.findFirstEnabledOrHighestVersion?.modInfo;
-                        return "${info?.gameVersion ?? "(no game version)"}"
-                            "${info?.originalGameVersion != null ? "**" : ""}";
+                        final current = info?.gameVersion ?? "(no game version)";
+                        final original = info?.originalGameVersion ?? "";
+                        return original.length > current.length
+                            ? original
+                            : current;
                       },
                       defaultState: WispGridColumnState(
                         position: 10,

@@ -8,6 +8,64 @@ import 'package:trios/utils/extensions.dart';
 import 'package:trios/widgets/dotted_border.dart';
 import 'package:trios/widgets/rainbow/themed_progress_indicator.dart';
 
+/// Shown instead of [DragDropInstallModOverlay] when mods are dragged over
+/// TriOS while the game is running, because they can't be installed then.
+class DragDropGameRunningOverlay extends StatelessWidget {
+  const DragDropGameRunningOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 4.0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TriOSThemeConstants.cornerRadius),
+      ),
+      child: Padding(
+        padding: const .all(16),
+        child: DottedBorder(
+          color: TriOSThemeConstants.vanillaErrorColor.withValues(alpha: 0.7),
+          radius: const Radius.circular(TriOSThemeConstants.cornerRadius),
+          strokeWidth: 3,
+          dashPattern: const [12, 8],
+          stackFit: StackFit.loose,
+          strokeCap: StrokeCap.round,
+          child: Padding(
+            padding: const .all(32),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  const Icon(
+                    Icons.block,
+                    size: 64,
+                    color: TriOSThemeConstants.vanillaErrorColor,
+                  ),
+                  const Text(
+                    'Game is running',
+                    style: TextStyle(
+                      fontSize: 16.0,
+                      fontFamily: TriOSThemeConstants.orbitron,
+                    ),
+                  ),
+                  Text(
+                    'Close to install mods.',
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 16.0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class DragDropInstallModOverlay extends StatelessWidget {
   final List<FileSystemEntity> entities;
   final List<Uri> urls;

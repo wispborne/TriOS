@@ -10,6 +10,7 @@ import 'package:trios/chipper/chipper_state.dart';
 import 'package:trios/mod_manager/batch_installation/batch_installation_notifier.dart';
 import 'package:trios/trios/app_state.dart';
 import 'package:trios/trios/download_manager/download_manager.dart';
+import 'package:trios/utils/dialogs.dart';
 import 'package:trios/utils/extensions.dart';
 import 'package:trios/utils/logging.dart';
 import 'package:trios/widgets/file_card.dart';
@@ -17,6 +18,7 @@ import 'package:trios/widgets/rainbow/themed_progress_indicator.dart';
 
 import '../chipper/views/chipper_home.dart';
 import 'constants.dart';
+import 'constants_theme.dart';
 
 class DragDropHandler extends ConsumerStatefulWidget {
   final Widget child;
@@ -25,13 +27,16 @@ class DragDropHandler extends ConsumerStatefulWidget {
   const DragDropHandler({super.key, required this.child, this.onDroppedLog});
 
   @override
-  ConsumerState createState() => _DragDropHandlerState();
+  ConsumerState createState() => DragDropHandlerState();
 }
 
-class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
+class DragDropHandlerState extends ConsumerState<DragDropHandler> {
   bool _dragging = false;
   bool _inProgress = false;
   List<DropItem>? hoveredEvents;
+
+  /// Whether what is being dragged over TriOS would install mods.
+  bool _hoverInstallsMods = false;
 
   // Offset? _offset;
   static int _lastDropTimestamp = 0;
@@ -45,7 +50,7 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
       formats: Formats.standardFormats,
       onPerformDrop: (detail) async {
         final ignoringDrop = ref.read(AppState.ignoringDrop) == true;
-        if (isGameRunning || ignoringDrop) {
+        if (ignoringDrop) {
           return;
         }
 
@@ -87,7 +92,7 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
           return;
         }
 
-        final files = (await Future.wait(
+        final dropped = (await Future.wait(
           droppedItems.map((e) async {
             final reader = e.dataReader;
             if (reader == null) return null;
@@ -98,61 +103,16 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
               return await getFileFromReader(reader);
             } else if (reader.canProvide(Formats.uri)) {
               Fimber.i("Dropped uri: ${await reader.getSuggestedName()}");
-              final uri = await getUriFromReader(reader);
-              if (uri == null) return null;
-
-              ref
-                  .read(downloadManager.notifier)
-                  .downloadAndInstallMod(
-                    "Web link download",
-                    uri.uri.toString(),
-                    activateVariantOnComplete: false,
-                    sourceHint: null,
-                  );
-              return null;
+              return (await getUriFromReader(reader))?.uri;
             }
 
             return null;
           }),
         )).nonNulls.toList();
+        final files = dropped.whereType<FileSystemEntity>().toList();
+        final urls = dropped.whereType<Uri>().toList();
 
-        if (files.isEmpty) {
-          Fimber.i("No files dropped.");
-          return;
-        }
-
-        if (files.any(
-          (file) =>
-              (file is File &&
-                  file.extension.equalsAnyIgnoreCase(
-                    Constants.supportedArchiveExtensions,
-                  )) ||
-              file.isDirectory(),
-        )) {
-          {
-            setState(() {
-              _inProgress = true;
-            });
-            try {
-              _handleDroppedModFilesAndFolders(files);
-            } finally {
-              setState(() {
-                _inProgress = false;
-              });
-            }
-          }
-        } else {
-          final firstFile = files.first;
-          handleDroppedLogFile(firstFile.path).then((logFile) {
-            if (logFile == null) {
-              return; // TODO ref.read(ChipperState.logRawContents).value;
-            }
-            return ref
-                .read(ChipperState.logRawContents.notifier)
-                .parseLogAndSetState(logFile);
-          });
-          widget.onDroppedLog?.call(firstFile.path);
-        }
+        handleDroppedFilesAndLinks(files, urls);
       },
       onDropOver: (detail) async {
         final ignoringDrop = ref.read(AppState.ignoringDrop) == true;
@@ -188,9 +148,15 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
           return DropOperation.none;
         }
 
+        // Read what is being dragged once per drag, not on every move.
+        final installsMods = hoveredEvents == null
+            ? await _wouldInstallMods(files)
+            : _hoverInstallsMods;
+
         setState(() {
           _dragging = true;
           hoveredEvents = files;
+          _hoverInstallsMods = installsMods;
           // _offset = detail.localPosition;
         });
         return DropOperation.copy;
@@ -214,11 +180,15 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
           _dragging = false;
           // _offset = null;
           hoveredEvents = null;
+          _hoverInstallsMods = false;
         });
       },
       child: Builder(
         builder: (context) {
           final ignoringDrop = ref.watch(AppState.ignoringDrop) == true;
+          // Mods can't be installed while the game runs. Log files can
+          // still be opened, so they get the normal overlay.
+          final installBlocked = isGameRunning && _hoverInstallsMods;
 
           return Stack(
             children: [
@@ -227,7 +197,10 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
                 IgnorePointer(
                   child: Container(
                     color: _dragging
-                        ? Colors.blue.withOpacity(0.4)
+                        ? (installBlocked
+                                  ? TriOSThemeConstants.vanillaErrorColor
+                                  : Colors.blue)
+                              .withOpacity(0.4)
                         : Colors.transparent,
                     child: _inProgress
                         ? Center(child: ThemedCircularProgressIndicator())
@@ -238,9 +211,17 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(8.0),
-                                child: isGameRunning
-                                    ? const Text(
-                                        "Game is running. Close to install mods.",
+                                child: installBlocked
+                                    ? IntrinsicHeight(
+                                        child: IntrinsicWidth(
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 400,
+                                            ),
+                                            child:
+                                                const DragDropGameRunningOverlay(),
+                                          ),
+                                        ),
                                       )
                                     : FutureBuilder(
                                         future: Future.wait(
@@ -299,6 +280,70 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
     );
   }
 
+  /// Installs, downloads or opens what was dropped. Called once the dropped
+  /// items have been read. Public so the sandbox tests can drop files.
+  void handleDroppedFilesAndLinks(
+    List<FileSystemEntity> files,
+    List<Uri> urls,
+  ) {
+    // Installing is blocked while the game runs. Say so, instead of
+    // ignoring the drop. Log files can still be opened.
+    if (ref.read(AppState.isGameRunning).value == true &&
+        isModInstallDrop(files, urls)) {
+      Fimber.w("Drag and drop install blocked: game is running.");
+      if (context.mounted) {
+        showAlertDialog(
+          context,
+          title: "Cannot Install Mod",
+          content: "Cannot install mods while Starsector is running.",
+        );
+      }
+      return;
+    }
+
+    for (final url in urls) {
+      ref
+          .read(downloadManager.notifier)
+          .downloadAndInstallMod(
+            "Web link download",
+            url.toString(),
+            activateVariantOnComplete: false,
+            sourceHint: null,
+          );
+    }
+
+    if (files.isEmpty) {
+      Fimber.i("No files dropped.");
+      return;
+    }
+
+    if (files.any(_isModArchiveOrFolder)) {
+      {
+        setState(() {
+          _inProgress = true;
+        });
+        try {
+          _handleDroppedModFilesAndFolders(files);
+        } finally {
+          setState(() {
+            _inProgress = false;
+          });
+        }
+      }
+    } else {
+      final firstFile = files.first;
+      handleDroppedLogFile(firstFile.path).then((logFile) {
+        if (logFile == null) {
+          return; // TODO ref.read(ChipperState.logRawContents).value;
+        }
+        return ref
+            .read(ChipperState.logRawContents.notifier)
+            .parseLogAndSetState(logFile);
+      });
+      widget.onDroppedLog?.call(firstFile.path);
+    }
+  }
+
   /// Handles dropped files and folders.
   void _handleDroppedModFilesAndFolders(List<FileSystemEntity> files) {
     // Separate archives from directory drops.
@@ -353,6 +398,23 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
     return await completer.future;
   }
 
+  Future<bool> _wouldInstallMods(List<DropItem> items) async {
+    final files = <FileSystemEntity>[];
+    final urls = <Uri>[];
+    for (final item in items) {
+      final reader = item.dataReader;
+      if (reader == null) continue;
+      if (reader.canProvide(Formats.fileUri)) {
+        final file = await getFileFromReader(reader);
+        if (file != null) files.add(file);
+      } else if (reader.canProvide(Formats.uri)) {
+        final uri = await getUriFromReader(reader);
+        if (uri != null) urls.add(uri.uri);
+      }
+    }
+    return isModInstallDrop(files, urls);
+  }
+
   Future<List<DropItem>?> filterToSupportedTypes(List<DropItem> items) async {
     List<DropItem> supportedItems = [];
 
@@ -372,6 +434,18 @@ class _DragDropHandlerState extends ConsumerState<DragDropHandler> {
     return supportedItems;
   }
 }
+
+/// True when dropping [files] and [urls] would install mods: a web link, a
+/// mod archive, or a folder. False when it would only open a log file.
+bool isModInstallDrop(List<FileSystemEntity> files, List<Uri> urls) =>
+    urls.isNotEmpty || files.any(_isModArchiveOrFolder);
+
+bool _isModArchiveOrFolder(FileSystemEntity file) =>
+    (file is File &&
+        file.extension.equalsAnyIgnoreCase(
+          Constants.supportedArchiveExtensions,
+        )) ||
+    file.isDirectory();
 
 class IgnoreDropMouseRegion extends ConsumerStatefulWidget {
   final Widget child;

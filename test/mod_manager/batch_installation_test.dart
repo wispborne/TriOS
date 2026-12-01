@@ -141,11 +141,11 @@ void main() {
       expect(entry.displayName, 'Cool Mod');
     });
 
-    test('displayName uses currentModName when extracting', () {
+    test('displayName uses currentMod when extracting', () {
       final entry = _entry(
         scanResult: _scannedArchive(modInfo: _modInfo(name: 'Cool Mod')),
       );
-      entry.currentModName = 'Sub Mod';
+      entry.currentMod = _modInfo(id: 'sub_mod', name: 'Sub Mod');
       expect(entry.displayName, 'Sub Mod');
     });
 

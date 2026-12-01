@@ -3,11 +3,15 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mutex/mutex.dart';
+import 'package:path/path.dart' as p;
 import 'package:trios/compression/archive.dart';
 import 'package:trios/mod_manager/batch_installation/batch_installation.dart';
 import 'package:trios/mod_manager/batch_installation/batch_pre_scanner.dart';
 import 'package:trios/mod_manager/batch_installation/mod_id_change.dart';
 import 'package:trios/mod_manager/mod_id_change_dialog.dart';
+import 'package:trios/mod_manager/mod_install_source.dart';
+import 'package:trios/mod_manager/mod_manager_extensions.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
 import 'package:trios/mod_manager/widgets/mod_install_selection_dialog.dart';
 import 'package:trios/mod_manager/widgets/mod_installation_error_dialog.dart';
@@ -433,120 +437,35 @@ class BatchInstallationNotifier extends Notifier<BatchInstallation?> {
       return;
     }
 
-    final installSource = entry.installSource!;
-    final archiveFileList = entry.scanResult!.archiveFileList ?? const [];
-    var currentMods = ref.read(AppState.mods);
-    // Variants from before this batch; used to check for already-installed mods.
-    final existingVariants = ref.read(AppState.modVariants).value ?? [];
-
     var modsDone = 0;
 
     for (final mod in mods) {
-      entry.currentModName = mod.modInfo.nameOrId;
+      entry.currentMod = mod.modInfo;
+      entry.download?.installingMod.value = mod.modInfo;
       _notify();
 
-      try {
-        // If this specific mod is already installed, delete it first (replace).
-        final existingVariant = getModVariantForModInfo(
-          mod.modInfo,
-          existingVariants,
-        );
-        if (existingVariant != null) {
-          try {
-            existingVariant.modFolder.moveToTrash(deleteIfFailed: true);
-            Fimber.i(
-              "Deleted existing variant folder before replacing: ${existingVariant.modFolder}",
-            );
-          } catch (e, st) {
-            Fimber.e(
-              "Failed to delete existing variant for replacement",
-              ex: e,
-              stacktrace: st,
-            );
-            entry.error ??= e;
-            entry.failedMods.add((modInfo: mod.modInfo, err: e, st: st));
-            continue;
-          }
-
-          // Remove the deleted variant from currentMods so installMod
-          // doesn't see a stale enabled variant and brick the new one.
-          currentMods = currentMods.map((m) {
-            if (m.id != mod.modInfo.id) return m;
-            return m.copyWith(
-              modVariants: m.modVariants
-                  .where((v) => v.smolId != existingVariant.smolId)
-                  .toList(),
-            );
-          }).toList();
-        }
-
-        final fallbackFolderName =
-            mod.extractedFile.originalFile.parent.path != "."
-            ? mod.extractedFile.originalFile.parent.name
-            : mod.modInfo.nameOrId.fixFilenameForFileSystem();
-
-        final targetModFolderName = await modManagerNotifier
-            .setUpNewHighestModVersionFolder(
-              mod.modInfo,
-              fallbackFolderName,
-              folderSetting,
-              currentMods,
+      // Versions of one mod install one at a time. Each install moves folders
+      // and decides what to disable from the mod list as it reads it, so it
+      // has to see what the install before it left behind.
+      await _installLocks
+          .putIfAbsent(mod.modInfo.id, Mutex.new)
+          .protect(
+            () => _installOneMod(
+              entry,
+              mod,
               modsFolder,
-            );
-
-        final result = await modManagerNotifier.installMod(
-          mod,
-          currentMods,
-          archiveFileList,
-          installSource,
-          modsFolder,
-          targetModFolderName,
-          dryRun: false,
-          onProgress: (completed, total) {
-            entry.extractionProgress = (completed, total);
-            entry.download?.installProgress.value = entry.progressDisplay;
-            _notify();
-          },
-          onPhaseChanged: (phase) {
-            entry.extractionPhase = phase;
-            // Keep the download's row in step with the entry's, so a
-            // downloaded mod says "Moving into place..." too instead of
-            // sitting on a finished-looking file count.
-            entry.download?.installProgress.value = entry.progressDisplay;
-            _notify();
-          },
-        );
-
-        if (result.err != null) {
-          entry.error ??= result.err;
-          entry.failedMods.add((
-            modInfo: mod.modInfo,
-            err: result.err!,
-            st: result.st,
-          ));
-        } else {
-          entry.installedMods.add(mod.modInfo);
-          entry.installedFolders.add(
-            modsFolder.resolve(targetModFolderName).toDirectory(),
+              modManagerNotifier,
+              folderSetting,
+            ),
           );
-        }
-      } catch (e, st) {
-        Fimber.e(
-          "Error extracting ${mod.modInfo.nameOrId} from ${entry.displayName}",
-          ex: e,
-          stacktrace: st,
-        );
-        entry.error ??= e;
-        entry.failedMods.add((modInfo: mod.modInfo, err: e, st: st));
-      } finally {
-        modsDone++;
-        entry.extractionProgress = (modsDone, mods.length);
-        _notify();
-      }
+
+      modsDone++;
+      entry.extractionProgress = (modsDone, mods.length);
+      _notify();
     }
 
     entry
-      ..currentModName = null
+      ..currentMod = null
       ..errorDetail = entry.failedMods.isNotEmpty
           ? entry.failedMods
                 .map((f) => "${f.modInfo.nameOrId}: ${f.err}")
@@ -579,6 +498,295 @@ class BatchInstallationNotifier extends Notifier<BatchInstallation?> {
       }
     }
     _settleEntry(entry);
+  }
+
+  /// Installs one mod from [entry]. A failure is added to the entry rather
+  /// than thrown.
+  Future<void> _installOneMod(
+    BatchEntry entry,
+    ExtractedModInfo mod,
+    Directory modsFolder,
+    ModManagerNotifier modManagerNotifier,
+    FolderNamingSetting folderSetting,
+  ) async {
+    final installSource = entry.installSource!;
+    String? targetModFolderName;
+    // When replacing an installed copy, it is moved aside and kept until
+    // the new copy is in place. If the install fails, it goes back.
+    Directory? oldCopy;
+    Directory? oldCopyHome;
+    var installed = false;
+    try {
+      // Read now rather than at the start of the batch, so an install that
+      // finished earlier in this batch is counted.
+      var currentMods = ref.read(AppState.mods);
+      final existingVariant = getModVariantForModInfo(
+        mod.modInfo,
+        ref.read(AppState.modVariants).value ?? [],
+      );
+      if (existingVariant != null) {
+        // The source is the installed folder itself, or holds it. There is
+        // nothing to copy, and moving it aside would take the source away.
+        if (installSource is DirectoryModInstallSource &&
+            _foldersOverlap(
+              installSource.entity.path,
+              existingVariant.modFolder.path,
+            )) {
+          Fimber.i(
+            "${mod.modInfo.smolId} is already installed in ${existingVariant.modFolder.path}. Nothing to copy.",
+          );
+          entry.installedMods.add(mod.modInfo);
+          entry.installedFolders.add(existingVariant.modFolder);
+          return;
+        }
+
+        oldCopyHome = existingVariant.modFolder;
+        try {
+          oldCopy = await _moveAside(oldCopyHome, modsFolder);
+          Fimber.i(
+            "Moved the installed copy of ${mod.modInfo.smolId} to ${oldCopy.path} until the new copy is in place.",
+          );
+        } catch (e, st) {
+          // Usually a file in it is open in another program, such as the
+          // game.
+          Fimber.w(
+            "Unable to move ${existingVariant.modFolder.path} aside to replace it",
+            ex: e,
+            stacktrace: st,
+          );
+          entry.error ??= e;
+          entry.failedMods.add((modInfo: mod.modInfo, err: e, st: st));
+          return;
+        }
+
+        // Remove the moved variant from currentMods so installMod
+        // doesn't see a stale enabled variant and brick the new one.
+        currentMods = currentMods.map((m) {
+          if (m.id != mod.modInfo.id) return m;
+          return m.copyWith(
+            modVariants: m.modVariants
+                .where((v) => v.smolId != existingVariant.smolId)
+                .toList(),
+          );
+        }).toList();
+      }
+
+      final fallbackFolderName =
+          mod.extractedFile.originalFile.parent.path != "."
+          ? mod.extractedFile.originalFile.parent.name
+          : mod.modInfo.nameOrId.fixFilenameForFileSystem();
+
+      final wantedFolderName = await modManagerNotifier
+          .setUpNewHighestModVersionFolder(
+            mod.modInfo,
+            fallbackFolderName,
+            folderSetting,
+            currentMods,
+            modsFolder,
+          );
+      targetModFolderName = _claimFreeFolderName(
+        modsFolder,
+        wantedFolderName,
+        mod.modInfo.id,
+      );
+
+      final result = await modManagerNotifier.installMod(
+        mod,
+        currentMods,
+        entry.scanResult!.archiveFileList ?? const [],
+        installSource,
+        modsFolder,
+        targetModFolderName,
+        dryRun: false,
+        // Every version of this mod that this batch installs.
+        alsoKeepSmolIds: [
+          for (final other in state?.entries ?? const <BatchEntry>[])
+            for (final otherMod
+                in other.selectedMods ?? const <ExtractedModInfo>[])
+              if (otherMod.modInfo.id == mod.modInfo.id)
+                otherMod.modInfo.smolId,
+        ],
+        onProgress: (completed, total) {
+          entry.extractionProgress = (completed, total);
+          entry.download?.installProgress.value = entry.progressDisplay;
+          _notify();
+        },
+        onPhaseChanged: (phase) {
+          entry.extractionPhase = phase;
+          // Keep the download's row in step with the entry's, so a
+          // downloaded mod says "Moving into place..." too instead of
+          // sitting on a finished-looking file count.
+          entry.download?.installProgress.value = entry.progressDisplay;
+          _notify();
+        },
+      );
+
+      if (result.err != null) {
+        entry.error ??= result.err;
+        entry.failedMods.add((
+          modInfo: mod.modInfo,
+          err: result.err!,
+          st: result.st,
+        ));
+      } else {
+        installed = true;
+        entry.installedMods.add(mod.modInfo);
+        entry.installedFolders.add(
+          modsFolder.resolve(targetModFolderName).toDirectory(),
+        );
+      }
+    } catch (e, st) {
+      Fimber.e(
+        "Error extracting ${mod.modInfo.nameOrId} from ${entry.displayName}",
+        ex: e,
+        stacktrace: st,
+      );
+      entry.error ??= e;
+      entry.failedMods.add((modInfo: mod.modInfo, err: e, st: st));
+    } finally {
+      if (targetModFolderName != null) {
+        _foldersInUse.remove(targetModFolderName.toLowerCase());
+      }
+      if (oldCopy != null && oldCopyHome != null) {
+        if (installed) {
+          _discardOldCopy(oldCopy);
+        } else {
+          await _putBackOldCopy(
+            oldCopy,
+            oldCopyHome,
+            targetModFolderName?.let(
+              (name) => modsFolder.resolve(name).toDirectory(),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  /// Mod folder names that a running install is writing into, in lower case.
+  final _foldersInUse = <String>{};
+
+  /// One lock per mod id, so versions of one mod install one at a time.
+  final _installLocks = <String, Mutex>{};
+
+  /// Returns [name], or "[name] (2)", "[name] (3)" and so on when that folder
+  /// holds a different mod, is a file, or another install is writing into it.
+  /// A folder of the same mod is used as it is, so with "never change folder
+  /// names" an update is unpacked over the old version, as by hand. Marks the
+  /// returned name as in use until the install removes it from [_foldersInUse].
+  ///
+  /// Without this, a different mod with the same name and version would be
+  /// unpacked into the first mod's folder.
+  String _claimFreeFolderName(Directory modsFolder, String name, String modId) {
+    final variants = ref.read(AppState.modVariants).value ?? [];
+    bool isFree(String candidate) {
+      if (_foldersInUse.contains(candidate.toLowerCase())) return false;
+      final path = p.join(modsFolder.path, candidate);
+      final type = FileSystemEntity.typeSync(path, followLinks: false);
+      if (type == FileSystemEntityType.notFound) return true;
+      if (type != FileSystemEntityType.directory) return false;
+      final modInFolder = variants.firstWhereOrNull(
+        (it) => p.equals(it.modFolder.path, path),
+      );
+      return modInFolder == null || modInFolder.modInfo.id == modId;
+    }
+
+    var candidate = name;
+    for (var n = 2; !isFree(candidate); n++) {
+      candidate = "$name ($n)";
+    }
+    if (candidate != name) {
+      Fimber.i(
+        "Folder '$name' is already taken. Installing into '$candidate'.",
+      );
+    }
+    _foldersInUse.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  /// Whether one path is the same as the other or inside it.
+  static bool _foldersOverlap(String a, String b) {
+    final first = p.canonicalize(a);
+    final second = p.canonicalize(b);
+    return first == second ||
+        p.isWithin(first, second) ||
+        p.isWithin(second, first);
+  }
+
+  /// Folder in the mods folder that holds installed copies while they are
+  /// being replaced. Neither the game nor TriOS looks for mods inside it.
+  static const _replacingFolderName = ".trios-replacing";
+
+  /// Moves an installed mod folder into [_replacingFolderName], so the new
+  /// copy can go in its place. Throws if it can't be moved, for example
+  /// because the game has one of its files open. The folder is then unchanged.
+  Future<Directory> _moveAside(Directory folder, Directory modsFolder) async {
+    final holder = Directory(
+      p.join(modsFolder.path, _replacingFolderName, const Uuid().v4()),
+    );
+    await holder.create(recursive: true);
+    try {
+      return await folder.rename(p.join(holder.path, folder.name));
+    } catch (_) {
+      _deleteIfEmpty(holder);
+      rethrow;
+    }
+  }
+
+  /// Sends the replaced copy to the Recycle Bin once the new copy is in place.
+  void _discardOldCopy(Directory oldCopy) {
+    try {
+      oldCopy.moveToTrash(deleteIfFailed: true);
+      Fimber.i("Deleted the replaced copy: ${oldCopy.path}");
+    } catch (e, st) {
+      Fimber.w(
+        "Unable to delete the replaced copy ${oldCopy.path}",
+        ex: e,
+        stacktrace: st,
+      );
+    }
+    _deleteIfEmpty(oldCopy.parent);
+  }
+
+  /// Puts a moved-aside copy back where it was after its replacement failed.
+  /// [failedInstall] is the folder the new copy was being written to. It is
+  /// deleted first, because it may be the same folder.
+  Future<void> _putBackOldCopy(
+    Directory oldCopy,
+    Directory home,
+    Directory? failedInstall,
+  ) async {
+    try {
+      if (failedInstall != null && failedInstall.existsSync()) {
+        await failedInstall.delete(recursive: true);
+      }
+      await oldCopy.rename(home.path);
+      Fimber.i("Install failed. Put the old copy back in ${home.path}.");
+      _deleteIfEmpty(oldCopy.parent);
+      await ref
+          .read(AppState.modVariants.notifier)
+          .reloadModVariantsFromFolders(onlyFolders: [home, ?failedInstall]);
+    } catch (e, st) {
+      Fimber.e(
+        "Install failed, and the old copy could not be put back in ${home.path}. It is in ${oldCopy.path}.",
+        ex: e,
+        stacktrace: st,
+      );
+    }
+  }
+
+  /// Deletes [holder] if it is empty, then the replacing folder above it if
+  /// that is empty too.
+  static void _deleteIfEmpty(Directory holder) {
+    for (final folder in [holder, holder.parent]) {
+      try {
+        if (folder.existsSync() && folder.listSync().isEmpty) {
+          folder.deleteSync();
+        }
+      } on FileSystemException catch (e) {
+        Fimber.w("Unable to delete empty folder ${folder.path}", ex: e);
+      }
+    }
   }
 
   /// Settles an entry that has reached a terminal status: surfaces a failure
@@ -636,22 +844,30 @@ class BatchInstallationNotifier extends Notifier<BatchInstallation?> {
       final modManagerNotifier = ref.read(modManager.notifier);
       var anyActivated = false;
 
-      for (final modInfo in allInstalledModInfos) {
-        final actualVariant = refreshedVariants.firstWhereOrNull(
-          (variant) => variant.smolId == modInfo.smolId,
-        );
+      // Only the highest version installed for each mod is a candidate.
+      final highestInstalled = allInstalledModInfos
+          .mapNotNull(
+            (modInfo) => getModVariantForModInfo(modInfo, refreshedVariants),
+          )
+          .groupListsBy((variant) => variant.modInfo.id)
+          .values
+          .map((versions) => versions.findHighestVersion!);
+
+      for (final actualVariant in highestInstalled) {
         try {
-          if (actualVariant != null &&
-              actualVariant.mod(mods)?.isEnabledInGame == true) {
-            await modManagerNotifier.changeActiveModVariant(
-              actualVariant.mod(mods)!,
-              actualVariant,
-            );
+          final mod = actualVariant.mod(mods);
+          final enabledVariant = mod?.findFirstEnabled;
+          // Installing an older version keeps the newer one enabled.
+          if (mod != null &&
+              mod.isEnabledInGame &&
+              (enabledVariant == null ||
+                  actualVariant.compareTo(enabledVariant) >= 0)) {
+            await modManagerNotifier.changeActiveModVariant(mod, actualVariant);
             anyActivated = true;
           }
         } catch (ex) {
           Fimber.w(
-            "Batch finalize: failed to activate ${modInfo.smolId} after installing: $ex",
+            "Batch finalize: failed to activate ${actualVariant.smolId} after installing: $ex",
           );
         }
       }

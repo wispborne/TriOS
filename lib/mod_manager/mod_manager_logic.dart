@@ -71,8 +71,14 @@ class ModManagerNotifier extends AsyncNotifier<void> {
     Directory destinationFolder, {
     bool dryRun = false,
   }) async {
-    var targetModFolderName = ModVariant.generateUniqueVariantFolderName(
-      modInfo,
+    // Windows cannot have a folder name that ends in a dot or a space, and
+    // 7zip writes such a folder under a different name. Without the ending,
+    // the name used here and the folder on disk are the same.
+    String withoutDotsAtEnd(String name) =>
+        name.replaceAll(RegExp(r'[. ]+$'), '');
+    fallbackFolderName = withoutDotsAtEnd(fallbackFolderName);
+    var targetModFolderName = withoutDotsAtEnd(
+      ModVariant.generateUniqueVariantFolderName(modInfo),
     );
 
     // If we persist the highest version folder name, do some extra logic.
@@ -113,13 +119,34 @@ class ModManagerNotifier extends AsyncNotifier<void> {
           }
 
           // Move the contents of the highest version folder to the new, versioned folder.
+          final versionedFolder = destinationFolder
+              .resolve(versionedNameForHighestVersion)
+              .toDirectory();
+          final versionedFolderExisted = versionedFolder.existsSync();
+          // Each file moved one by one: its new path, then its old path.
+          final movedFiles = <String, String>{};
           try {
             Fimber.i(
               "Moving files from highest version folder ($highestVersionFolder) to new versioned folder ($versionedNameForHighestVersion).",
             );
-            final folderItems = await highestVersionFolder
-                .list(recursive: true)
-                .toList();
+            // Renaming the folder moves everything in it at once. That fails
+            // if the versioned folder is already there, or another program
+            // has one of the files open. The files are then moved one by one.
+            var renamedWholeFolder = false;
+            if (!dryRun && !versionedFolderExisted) {
+              try {
+                await highestVersionFolder.rename(versionedFolder.path);
+                renamedWholeFolder = true;
+              } on FileSystemException catch (e) {
+                Fimber.w(
+                  "Unable to rename $highestVersionFolder to $versionedNameForHighestVersion. Moving its files one by one instead.",
+                  ex: e,
+                );
+              }
+            }
+            final folderItems = renamedWholeFolder
+                ? const <FileSystemEntity>[]
+                : await highestVersionFolder.list(recursive: true).toList();
             for (final folderItem in folderItems) {
               if (folderItem.isDirectory()) {
                 continue; // Directories will be created as needed.
@@ -136,6 +163,7 @@ class ModManagerNotifier extends AsyncNotifier<void> {
               Fimber.d("Moving file: ${file.path} to $newFilePath");
               if (!dryRun) {
                 await newFilePath.toFile().parent.create(recursive: true);
+                movedFiles[newFilePath.path] = file.path;
                 await file.renameSafely(newFilePath.path);
               }
             }
@@ -143,7 +171,29 @@ class ModManagerNotifier extends AsyncNotifier<void> {
             final msg =
                 "Error moving files from highest version folder ($highestVersionFolder) to new versioned folder ($versionedNameForHighestVersion). Skipping mod ${modInfo.smolId}\n$e";
             Fimber.w(msg, ex: e, stacktrace: st);
+            // Put the files back, so the old version isn't left split
+            // between two folders.
+            await _moveFilesBack(
+              movedFiles,
+              versionedFolderExisted ? null : versionedFolder,
+            );
             rethrow;
+          }
+
+          // The old version is in a different folder now. Reload both folders
+          // so the mod list has it there, and not in the folder the new
+          // version is about to go into.
+          if (!dryRun) {
+            await ref
+                .read(AppState.modVariants.notifier)
+                .reloadModVariantsFromFolders(
+                  onlyFolders: [
+                    highestVersionFolder,
+                    destinationFolder
+                        .resolve(versionedNameForHighestVersion)
+                        .toDirectory(),
+                  ],
+                );
           }
 
           // Put the new mod into the folder of the previous highest version,
@@ -167,6 +217,34 @@ class ModManagerNotifier extends AsyncNotifier<void> {
     return targetModFolderName;
   }
 
+  /// Moves files back to where they were. [movedFiles] maps each file's new
+  /// path to its old path. A file still at its old path was only copied, as
+  /// happens when it is open in another program, so the copy is deleted.
+  /// [folderToDelete] is deleted afterwards if no files are left in it.
+  Future<void> _moveFilesBack(
+    Map<String, String> movedFiles,
+    Directory? folderToDelete,
+  ) async {
+    for (final MapEntry(key: newPath, value: oldPath) in movedFiles.entries) {
+      try {
+        final newFile = File(newPath);
+        if (!newFile.existsSync()) continue;
+        if (File(oldPath).existsSync()) {
+          await newFile.delete();
+        } else {
+          await newFile.renameSafely(oldPath);
+        }
+      } on FileSystemException catch (e) {
+        Fimber.w("Unable to move $newPath back to $oldPath", ex: e);
+      }
+    }
+    if (folderToDelete != null &&
+        folderToDelete.existsSync() &&
+        !folderToDelete.listSync(recursive: true).any((it) => it is File)) {
+      await folderToDelete.delete(recursive: true);
+    }
+  }
+
   Future<InstallModResult> installMod(
     ExtractedModInfo modInfoToInstall,
     List<Mod> currentMods,
@@ -175,6 +253,7 @@ class ModManagerNotifier extends AsyncNotifier<void> {
     Directory destinationFolder,
     String targetModFolderName, {
     bool dryRun = true,
+    List<String> alsoKeepSmolIds = const [],
     void Function(int completed, int total)? onProgress,
     void Function(String phase)? onPhaseChanged,
   }) async {
@@ -248,16 +327,59 @@ class ModManagerNotifier extends AsyncNotifier<void> {
         await _variantCore.brickModInfoFile(newModFolder, modInfo.smolId);
       }
 
-      await cleanUpModVariantsBasedOnRetainSetting(modInfo.id, [
-        modInfo.smolId,
-      ], dryRun: dryRun);
-
+      // Checked before old versions are removed, so a new version with missing
+      // files never costs the user a working one.
       final missingFilesError = errors
           .map((record) => record.$1)
           .whereType<ModInstallValidationException>()
           .toList();
       if (missingFilesError.isNotEmpty) {
         throw missingFilesError.first;
+      }
+
+      // The mod list isn't reloaded until the whole batch is done. Reload this
+      // mod's folders now, so the cleanup below counts the new version and
+      // doesn't mistake its folder for the version that was there before.
+      final modVariantsNotifier = ref.read(AppState.modVariants.notifier);
+      await modVariantsNotifier.reloadModVariantsFromFolders(
+        onlyFolders: [
+          newModFolder,
+          ...?ref
+              .read(AppState.mods)
+              .firstWhereOrNull((it) => it.id == modInfo.id)
+              ?.modVariants
+              .map((it) => it.modFolder),
+        ],
+      );
+
+      // [alsoKeepSmolIds] are other versions of this mod being installed
+      // along with this one. The version limit leaves them alone. Otherwise
+      // whichever version finished last would remove the others, even a
+      // newer one.
+      final removedVariants = await cleanUpModVariantsBasedOnRetainSetting(
+        modInfo.id,
+        [modInfo.smolId, ...alsoKeepSmolIds],
+        dryRun: dryRun,
+      );
+
+      // If the version limit just removed the enabled version, the new version
+      // takes its place. Otherwise the mod would end up turned off. The folder
+      // is checked too, because the cleanup also lists a version it tried to
+      // remove and could not, and then both would be enabled.
+      final enabledVariant = existingMod?.findFirstEnabled;
+      final newVariant = (ref.read(AppState.modVariants).value ?? [])
+          .firstWhereOrNull((it) => it.modFolder.path == newModFolder.path);
+      if (enabledVariant != null &&
+          newVariant != null &&
+          removedVariants.any(
+            (it) =>
+                it.smolId == enabledVariant.smolId &&
+                !it.modFolder.existsSync(),
+          )) {
+        await _variantCore.unbrickModInfoFile(newVariant);
+        await modVariantsNotifier.reloadModVariantsFromFolders(
+          onlyFolders: [newModFolder],
+        );
       }
 
       return (
@@ -322,10 +444,13 @@ class ModManagerNotifier extends AsyncNotifier<void> {
         .where((it) => !smolIdsToKeep.contains(it.modInfo.smolId))
         .toList();
 
+    // Never negative: `take` throws on a negative count, which would happen
+    // when more versions are specifically kept than the limit allows.
+    final placesLeft = lastNVersionsSetting - variantsSpecificallyKept.length;
     final variantsToKeep = variantsSpecificallyKept
       ..addAll(
         theOtherVariants.sortedDescending().take(
-          lastNVersionsSetting - variantsSpecificallyKept.length,
+          placesLeft > 0 ? placesLeft : 0,
         ),
       );
     final variantsToDelete = mod.modVariants

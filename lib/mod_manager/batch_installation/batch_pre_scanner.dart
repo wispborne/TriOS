@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
-import 'package:dart_extensions_methods/dart_extension_methods.dart';
 import 'package:trios/compression/archive.dart';
 import 'package:trios/mod_manager/batch_installation/batch_installation.dart';
 import 'package:trios/mod_manager/mod_install_source.dart';
@@ -61,14 +60,14 @@ class BatchPreScanner {
         filePaths = archiveEntries.map((e) => e.path).toList();
       }
 
-      // Find mod_info.json files.
+      // Find mod_info.json files. The file name has to match exactly, so a
+      // file such as "old_mod_info.json" or "mod_info.json.bak" isn't taken
+      // for a mod. The names of a disabled mod's file count too.
       final modInfoPaths = filePaths
           .where(
-            (path) =>
-                path.containsIgnoreCase(Constants.modInfoFileName) &&
-                !path.toFile().nameWithExtension.let(
-                  (name) => name.startsWith(".") || name.startsWith("_"),
-                ),
+            (path) => path.toFile().nameWithExtension.equalsAnyIgnoreCase(
+              Constants.modInfoFileNames,
+            ),
           )
           .toList();
 
@@ -79,23 +78,29 @@ class BatchPreScanner {
         return;
       }
 
-      // Extract/read the mod_info.json file(s) for parsing.
-      final extractedModInfoFiles = await installSource.getActualFiles(
-        modInfoPaths,
-        archive,
-      );
-
-      // Parse each mod_info.json.
       final List<ExtractedModInfo> parsedModInfos = [];
-      for (final sourcedFile in extractedModInfoFiles) {
-        try {
-          final jsonString = await sourcedFile.extractedFile
-              .readAsStringAllowMalformed();
-          final modInfo = ModInfoMapper.fromMap(jsonString.parseJsonToMap());
-          parsedModInfos.add((extractedFile: sourcedFile, modInfo: modInfo));
-        } catch (e) {
-          Fimber.w("Failed to parse mod_info.json from ${source.path}: $e");
+      try {
+        // Extract/read the mod_info.json file(s) for parsing.
+        final extractedModInfoFiles = await installSource.getActualFiles(
+          modInfoPaths,
+          archive,
+        );
+
+        // Parse each mod_info.json.
+        for (final sourcedFile in extractedModInfoFiles) {
+          try {
+            final jsonString = await sourcedFile.extractedFile
+                .readAsStringAllowMalformed();
+            final modInfo = ModInfoMapper.fromMap(jsonString.parseJsonToMap());
+            parsedModInfos.add((extractedFile: sourcedFile, modInfo: modInfo));
+          } catch (e) {
+            Fimber.w("Failed to parse mod_info.json from ${source.path}: $e");
+          }
         }
+      } finally {
+        // An archive's mod_info.json files were extracted to a temporary
+        // folder only to be read here.
+        await installSource.deleteTemporaryFiles();
       }
 
       if (parsedModInfos.isEmpty) {

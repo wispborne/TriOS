@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:trios/compression/archive.dart';
 import 'package:trios/utils/extensions.dart';
+import 'package:trios/utils/logging.dart';
 
 /// Archive or folder that user installs mods from.
 abstract class ModInstallSource {
@@ -17,6 +18,11 @@ abstract class ModInstallSource {
     List<String> filePaths,
     ArchiveInterface archive,
   );
+
+  /// Deletes the temporary copies [getActualFiles] made. Call it once they
+  /// have been read. Does nothing for a source whose files are the real
+  /// files on disk.
+  Future<void> deleteTemporaryFiles() async {}
 
   /// Extracts or copies the files to the destination.
   /// [fileFilter] should be given absolute paths.
@@ -35,6 +41,9 @@ abstract class ModInstallSource {
 /// Archive that user installs mods from.
 class ArchiveModInstallSource extends ModInstallSource {
   final File _archive;
+
+  /// The folders [getActualFiles] extracted into.
+  final _tempFolders = <Directory>[];
 
   ArchiveModInstallSource(this._archive);
 
@@ -55,6 +64,7 @@ class ArchiveModInstallSource extends ModInstallSource {
   ) async {
     // Extract specified files to a temporary folder.
     final tempFolder = await Directory.systemTemp.createTemp();
+    _tempFolders.add(tempFolder);
 
     final extractedFiles = await archive.extractEntriesInArchive(
       _archive,
@@ -69,6 +79,20 @@ class ArchiveModInstallSource extends ModInstallSource {
         extracted.archiveFile.path,
       );
     }).toList();
+  }
+
+  @override
+  Future<void> deleteTemporaryFiles() async {
+    for (final folder in _tempFolders) {
+      try {
+        if (await folder.exists()) {
+          await folder.delete(recursive: true);
+        }
+      } on FileSystemException catch (e) {
+        Fimber.w("Unable to delete temporary folder ${folder.path}", ex: e);
+      }
+    }
+    _tempFolders.clear();
   }
 
   @override

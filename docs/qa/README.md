@@ -35,7 +35,7 @@ The checks run in the sandbox of the `trios-smoke` skill (`.claude/skills/trios-
 | Sector Map (debug only) | none yet | | |
 | Settings | none yet | | |
 | Toolbar, launcher and game settings | none yet | | |
-| Mod install: files, links, downloads | none yet | | |
+| Mod install: files, links, downloads | none yet | `integration_test/mod_install_blind_test.dart` | 2026-11-18 |
 | Activity panel and toasts | none yet | | |
 | Chatbot | none yet | | |
 | First run and self-update | none yet | | |

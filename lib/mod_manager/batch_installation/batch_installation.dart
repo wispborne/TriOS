@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:intl/intl.dart';
 import 'package:trios/mod_manager/mod_install_source.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
 import 'package:trios/models/download_progress.dart';
@@ -74,8 +75,8 @@ class BatchEntry {
   /// is shown (single clean archive).
   List<ExtractedModInfo>? selectedMods;
 
-  /// Name of the mod currently being extracted (for multi-mod archives).
-  String? currentModName;
+  /// The mod currently being extracted (for multi-mod archives).
+  ModInfo? currentMod;
 
   /// Mods successfully installed from this archive.
   final List<ModInfo> installedMods = [];
@@ -122,9 +123,11 @@ class BatchEntry {
   /// Display name: current mod being extracted, mod name from scan result, or
   /// source filename as fallback.
   String get displayName =>
-      currentModName ??
-      scanResult?.modInfo.nameOrId ??
-      source.uri.pathSegments.last;
+      displayModInfo?.nameOrId ?? source.uri.pathSegments.last;
+
+  /// The mod being extracted, or the first mod in the archive once it has
+  /// been scanned.
+  ModInfo? get displayModInfo => currentMod ?? scanResult?.modInfo;
 
   /// Whether this mod is already installed.
   bool get hasConflict => scanResult?.existingVariant != null;
@@ -138,6 +141,8 @@ class BatchEntry {
   ///
   /// Both the Activity Panel's own tile and the download tile behind a
   /// downloaded mod read this, so the two always say the same thing.
+  static final _count = NumberFormat.decimalPattern();
+
   TriOSDownloadProgress? get progressDisplay {
     final phase = extractionPhase;
     final counted = extractionProgress;
@@ -160,7 +165,7 @@ class BatchEntry {
       counted.$2,
       isIndeterminate: !isCountingFiles,
       customStatus: isCountingFiles
-          ? '${counted.$1} / ${counted.$2} files'
+          ? 'Extracting ${_count.format(counted.$1)} of ${_count.format(counted.$2)} files'
           : '$phase...',
     );
   }

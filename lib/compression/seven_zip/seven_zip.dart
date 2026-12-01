@@ -10,6 +10,9 @@ import 'package:trios/utils/extensions.dart';
 import 'package:trios/utils/logging.dart';
 import 'package:trios/utils/util.dart'; // your own utilities
 
+/// A folder in the archive, and where it goes in the destination.
+typedef _FolderMove = ({String from, String to});
+
 class SevenZipEntry implements ArchiveEntry {
   @override
   final String path;
@@ -97,6 +100,24 @@ class SevenZip implements ArchiveInterface {
 
   SevenZip.fromPath(this.sevenZipExecutable);
 
+  /// Gives 7zip an empty password. Without it, 7zip asks for one when an
+  /// archive is password-protected and waits forever for someone to type it.
+  /// With it, 7zip fails with "Wrong password". Archives without a password
+  /// are read as usual.
+  static const _noPassword = '-p';
+
+  static int _listFileCount = 0;
+
+  /// A new file to write a list of names into for 7zip. The process id and
+  /// the counter make sure no two calls share a file. With a shared file, one
+  /// call overwrites or deletes the list the other 7zip is still reading.
+  static File _newListFile() => File(
+    p.join(
+      Directory.systemTemp.path,
+      '7z_filelist_${pid}_${_listFileCount++}.txt',
+    ),
+  );
+
   /// ---------------------------------------------------------------------------
   /// Private helper to handle potential command line length issues.
   /// If [additionalArgs] is too big, we write them to a temp file and pass
@@ -118,12 +139,7 @@ class SevenZip implements ArchiveInterface {
       return Process.run(sevenZipExecutable.path, args);
     } else {
       // Write the additional args to a temp file
-      final listFile = File(
-        p.join(
-          Directory.systemTemp.path,
-          '7z_filelist_${DateTime.now().millisecondsSinceEpoch}.txt',
-        ),
-      );
+      final listFile = _newListFile();
       await listFile.writeAsString(additionalArgs.join('\n'), flush: true);
 
       // Use the @listFile syntax
@@ -160,14 +176,12 @@ class SevenZip implements ArchiveInterface {
     File? listFile;
 
     if (inlineLength <= maxCmdLength) {
-      finalArgs = [...baseArgs, ...additionalArgs];
+      // "--" stops 7zip reading a name that starts with "-" as a switch, or
+      // one that starts with "@" as a list file. Names in a list file are
+      // never read that way.
+      finalArgs = [...baseArgs, '--', ...additionalArgs];
     } else {
-      listFile = File(
-        p.join(
-          Directory.systemTemp.path,
-          '7z_filelist_${DateTime.now().millisecondsSinceEpoch}.txt',
-        ),
-      );
+      listFile = _newListFile();
       await listFile.writeAsString(additionalArgs.join('\n'), flush: true);
       finalArgs = [...baseArgs, '@${listFile.path}'];
     }
@@ -178,6 +192,13 @@ class SevenZip implements ArchiveInterface {
     String partialLine = '';
     final stdoutBuffer = StringBuffer();
     final stderrBuffer = StringBuffer();
+
+    // Read the error output while reading the normal output. 7zip stops and
+    // waits when nobody reads its errors, which happens after about ten
+    // files it cannot extract. The install then never finishes.
+    final stderrDone = process.stderr
+        .transform(systemEncoding.decoder)
+        .forEach(stderrBuffer.write);
 
     await for (final chunk in process.stdout.transform(utf8.decoder)) {
       stdoutBuffer.write(chunk);
@@ -192,10 +213,7 @@ class SevenZip implements ArchiveInterface {
       }
     }
 
-    await for (final chunk
-        in process.stderr.transform(systemEncoding.decoder)) {
-      stderrBuffer.write(chunk);
-    }
+    await stderrDone;
 
     final exitCode = await process.exitCode;
 
@@ -220,6 +238,7 @@ class SevenZip implements ArchiveInterface {
   Future<List<SevenZipEntry>> listFiles(File archiveFile) async {
     final result = await Process.run(sevenZipExecutable.path, [
       'l',
+      _noPassword,
       '-slt',
       '-sccUTF-8', // Tells 7zip to use UTF-8 for the output instead of DOS
       archiveFile.path,
@@ -258,6 +277,7 @@ class SevenZip implements ArchiveInterface {
   Future<void> extractAll(File archiveFile, Directory destination) async {
     final result = await Process.run(sevenZipExecutable.path, [
       'x',
+      _noPassword,
       archiveFile.path,
       '-o${destination.path}',
       '-y',
@@ -290,7 +310,13 @@ class SevenZip implements ArchiveInterface {
       return;
     }
 
-    final baseArgs = ['x', archiveFile.path, '-o${destination.path}', '-y'];
+    final baseArgs = [
+      'x',
+      _noPassword,
+      archiveFile.path,
+      '-o${destination.path}',
+      '-y',
+    ];
 
     final result = await _run7zCommandWithPossibleFileList(
       baseArgs,
@@ -332,25 +358,103 @@ class SevenZip implements ArchiveInterface {
     // Unlike libarchive, 7zip cannot transform a file's path during extraction.
     // Create a temporary folder to extract to, preventing any folder name collisions
     // e.g. if "LazyLib" already exists in the mod folder, we don't want to extract to it.
-    final tempFolder = (await Directory.systemTemp.createTemp(
-      "${Constants.appName}-${archivePath.hashCode}",
-    )).normalize.path;
+    //
+    // The temporary folder is inside the destination so both are on the same
+    // drive. Files can then be moved by renaming. Between drives every file
+    // would have to be copied.
+    //
+    // One case needs no temporary folder: everything goes into a folder that
+    // keeps its name and is already there. 7zip then extracts over it, the
+    // same as unzipping by hand, and nothing has to be moved.
+    final folderMove = _findFolderMove(toExtract, pathTransform);
+    final extractInPlace =
+        folderMove != null &&
+        folderMove.from == folderMove.to &&
+        await Directory(
+          p.join(destinationPath, _pathOnDisk(folderMove.to)),
+        ).exists();
+
+    // Without one folder to rename, the files are moved one by one as
+    // before, and the temporary folder stays in the system's temp folder.
+    // The caller may count what is in the destination, as the self-updater
+    // does, and must not find a leftover temporary folder there.
+    final tempParent = folderMove == null
+        ? Directory.systemTemp
+        : await Directory(destinationPath).create(recursive: true);
+    final tempRoot = extractInPlace
+        ? null
+        : (await tempParent.createTemp("${Constants.appName}-temp-")).normalize;
+    // Extract two folders down. When the destination is the mods folder, the
+    // mod scan looks for mod_info.json in a changed folder and one level
+    // below it. This keeps a half-extracted mod out of its sight.
+    final tempFolder = tempRoot == null
+        ? destinationPath
+        : p.join(tempRoot.path, "x", "x");
 
     final results = <SevenZipExtractedFile?>[];
 
+    // Each entry is checked by its own path because Dart cannot list a folder
+    // whose path is longer than 260 characters on Windows, and some mods have
+    // paths that long.
+    Future<void> addEntriesThatArrived() async {
+      final newPaths = [
+        for (final entry in toExtract)
+          '$destinationPath/${_pathOnDisk(pathTransform!(entry))}',
+      ];
+      final found = await Future.wait(newPaths.map(FileSystemEntity.type));
+      for (var i = 0; i < toExtract.length; i++) {
+        if (found[i] != FileSystemEntityType.notFound) {
+          results.add(SevenZipExtractedFile(toExtract[i], File(newPaths[i])));
+        }
+      }
+    }
+
     onPhaseChanged?.call("Extracting");
-    final baseArgs = ['x', archivePath.path, '-y', '-bb1', '-sccUTF-8', '-o$tempFolder'];
+    final baseArgs = [
+      'x',
+      _noPassword,
+      archivePath.path,
+      '-y',
+      '-bb1',
+      '-sccUTF-8',
+      '-o$tempFolder',
+    ];
     final inArchivePaths = toExtract.map((e) => e.path).toList();
 
-    final extractionResult = await _run7zStreamingWithProgress(
-      baseArgs,
-      inArchivePaths,
-      onProgress: onProgress != null
-          ? (filesExtracted) => onProgress(filesExtracted, toExtract.length)
-          : null,
-    );
+    // Extracting in place writes over the mod that is already there. With a
+    // damaged or password-protected archive, that mod would be left with
+    // broken files. Reading the archive through first finds both problems
+    // before anything is written.
+    if (extractInPlace) {
+      final testResult = await _run7zStreamingWithProgress([
+        't',
+        _noPassword,
+        archivePath.path,
+        '-sccUTF-8',
+      ], inArchivePaths);
+      if (testResult.exitCode != 0) {
+        throw Exception(
+          _describeArchiveError(
+            archivePath,
+            '7z test failed (exit code: ${testResult.exitCode}).',
+            testResult.stdout?.toString(),
+            testResult.stderr?.toString(),
+          ),
+        );
+      }
+    }
 
+    // Everything from here on is inside the `try`, so the temporary folder
+    // is deleted even when 7zip cannot be started.
     try {
+      final extractionResult = await _run7zStreamingWithProgress(
+        baseArgs,
+        inArchivePaths,
+        onProgress: onProgress != null
+            ? (filesExtracted) => onProgress(filesExtracted, toExtract.length)
+            : null,
+      );
+
       if (extractionResult.exitCode != 0) {
         throw Exception(
           _describeArchiveError(
@@ -361,17 +465,41 @@ class SevenZip implements ArchiveInterface {
           ),
         );
       }
+      if (extractInPlace) {
+        await addEntriesThatArrived();
+        return results;
+      }
       onPhaseChanged?.call("Moving into place");
+
+      // Renaming whole folders is far quicker than moving each file.
+      try {
+        if (folderMove != null &&
+            await _moveFolderIntoPlace(
+              toExtract,
+              folderMove,
+              tempFolder,
+              destinationPath,
+            )) {
+          await addEntriesThatArrived();
+          return results;
+        }
+      } catch (ex, st) {
+        if (onError != null && onError(ex, st) == true) {
+          return results;
+        }
+        rethrow;
+      }
+
       final oldFiles = toExtract
-          .map((entry) => File('$tempFolder/${entry.path}'))
+          .map((entry) => File('$tempFolder/${_pathOnDisk(entry.path)}'))
           .toList();
       await oldFiles.waitToBeAccessible();
 
       for (final entry in toExtract) {
         try {
-          final oldFile = File('$tempFolder/${entry.path}');
+          final oldFile = File('$tempFolder/${_pathOnDisk(entry.path)}');
           final transformed = pathTransform?.call(entry) ?? entry.path;
-          final newFile = File('$destinationPath/$transformed');
+          final newFile = File('$destinationPath/${_pathOnDisk(transformed)}');
 
           if (oldFile.path != newFile.path && oldFile.existsSync()) {
             await newFile.parent.create(recursive: true);
@@ -396,7 +524,11 @@ class SevenZip implements ArchiveInterface {
                 }
               }
             }
-          } else if (!oldFile.isDirectory()) {
+          } else if (oldFile.isDirectory()) {
+            // Moving files only makes the folders that hold a file. This
+            // makes the empty ones.
+            await Directory(newFile.path).create(recursive: true);
+          } else {
             Fimber.i(
               "${oldFile.path} did not exist or was already in place (same as transformed path). Skipped.",
             );
@@ -415,15 +547,15 @@ class SevenZip implements ArchiveInterface {
       }
     } finally {
       try {
-        if (tempFolder.toDirectory().existsSync()) {
+        if (tempRoot != null && tempRoot.existsSync()) {
           await retryWhileFileBusy(
-            () => tempFolder.toDirectory().delete(recursive: true),
-            description: "Deleting temporary folder $tempFolder",
+            () => tempRoot.delete(recursive: true),
+            description: "Deleting temporary folder ${tempRoot.path}",
           );
         }
       } catch (ex, st) {
         Fimber.e(
-          "Error deleting temporary folder: $tempFolder",
+          "Error deleting temporary folder: ${tempRoot?.path}",
           ex: ex,
           stacktrace: st,
         );
@@ -448,12 +580,199 @@ class SevenZip implements ArchiveInterface {
     return results;
   }
 
+  /// Works out whether every entry stays at the same path below one folder,
+  /// with only that folder changing name or place.
+  ///
+  /// Returns that folder's path in the archive and its new path in the
+  /// destination. An empty archive path means the archive root. Returns null
+  /// when the entries go to unrelated places, or keep their paths.
+  _FolderMove? _findFolderMove(
+    List<SevenZipEntry> entries,
+    String Function(SevenZipEntry entry)? pathTransform,
+  ) {
+    if (pathTransform == null) return null;
+
+    // Strip the folders and file name that the first entry's old and new
+    // paths end with alike. What is left is the folder that changes. The
+    // new path keeps at least its first folder, so there is always one
+    // folder to rename to.
+    final fromParts = p.split(entries.first.path);
+    final toParts = p.split(pathTransform(entries.first));
+    while (fromParts.isNotEmpty &&
+        toParts.length > 1 &&
+        fromParts.last == toParts.last) {
+      fromParts.removeLast();
+      toParts.removeLast();
+    }
+    final from = p.joinAll(fromParts);
+    final to = p.joinAll(toParts);
+
+    for (final entry in entries) {
+      if (from.isNotEmpty && !p.isWithin(from, entry.path)) return null;
+      final pathBelowFolder = from.isEmpty
+          ? entry.path
+          : p.relative(entry.path, from: from);
+      if (!p.equals(pathTransform(entry), p.join(to, pathBelowFolder))) {
+        return null;
+      }
+    }
+    return (from: from, to: to);
+  }
+
+  /// Moves the folder [folderMove] names from [tempFolder] into place, with
+  /// everything in it.
+  ///
+  /// Returns false when the folder is not in [tempFolder], and nothing was
+  /// moved. The entries then have to be moved one by one.
+  Future<bool> _moveFolderIntoPlace(
+    List<SevenZipEntry> entries,
+    _FolderMove folderMove,
+    String tempFolder,
+    String destinationPath,
+  ) async {
+    final source = Directory(p.join(tempFolder, _pathOnDisk(folderMove.from)));
+    final target = Directory(
+      p.join(destinationPath, _pathOnDisk(folderMove.to)),
+    );
+    if (!await source.exists()) return false;
+
+    if (!await target.exists()) {
+      try {
+        await target.parent.create(recursive: true);
+        // One rename, however many files the folder holds.
+        await retryWhileFileBusy(
+          () => source.rename(target.path),
+          description: "Moving ${source.path} to ${target.path}",
+        );
+        return true;
+      } on FileSystemException catch (e) {
+        // Windows won't rename a folder while another program has a file in
+        // it open. Moving its contents in smaller pieces can still work.
+        Fimber.w(
+          "Unable to rename ${source.path} to ${target.path}. Moving its contents instead.",
+          ex: e,
+        );
+      }
+    }
+
+    await target.create(recursive: true);
+    await _mergeFolder(source, target, [
+      for (final entry in entries)
+        _pathOnDisk(
+          folderMove.from.isEmpty
+              ? entry.path
+              : p.relative(entry.path, from: folderMove.from),
+        ),
+    ]);
+    return true;
+  }
+
+  /// Moves the contents of [source] into [target], which already exists.
+  /// [paths] are the files and folders in [source], relative to it.
+  ///
+  /// A folder that [target] lacks is renamed across whole. A file that goes
+  /// into a folder [target] already has is renamed on its own, and replaces
+  /// a file of the same name.
+  ///
+  /// Nothing here lists a folder, because Dart cannot list one whose path is
+  /// longer than 260 characters on Windows.
+  Future<void> _mergeFolder(
+    Directory source,
+    Directory target,
+    List<String> paths,
+  ) async {
+    // Every folder that holds an entry.
+    final folders = <String>{};
+    for (final path in paths) {
+      var folder = p.dirname(path);
+      while (folder != '.' && folders.add(folder)) {
+        folder = p.dirname(folder);
+      }
+    }
+
+    final movedWhole = <String>{};
+    bool isInsideMovedFolder(String path) {
+      for (
+        var folder = p.dirname(path);
+        folder != '.';
+        folder = p.dirname(folder)
+      ) {
+        if (movedWhole.contains(folder)) return true;
+      }
+      return false;
+    }
+
+    // Outermost folders first. A parent's path is shorter than its child's.
+    final outermostFirst = folders.toList()
+      ..sort((a, b) => a.length.compareTo(b.length));
+    for (final folder in outermostFirst) {
+      if (isInsideMovedFolder(folder)) continue;
+      final targetFolder = Directory(p.join(target.path, folder));
+      if (await targetFolder.exists()) continue;
+      try {
+        await Directory(p.join(source.path, folder)).rename(targetFolder.path);
+        movedWhole.add(folder);
+      } on FileSystemException {
+        // Another program has a file in it open. Its contents are moved in
+        // smaller pieces below.
+        await targetFolder.create(recursive: true);
+      }
+    }
+
+    Future<void> moveOne(String path) async {
+      final from = p.join(source.path, path);
+      final to = p.join(target.path, path);
+      try {
+        await File(from).rename(to);
+        return;
+      } on FileSystemException {
+        // Look at why below.
+      }
+      switch (await FileSystemEntity.type(from)) {
+        // A folder with nothing in it.
+        case FileSystemEntityType.directory:
+          await Directory(to).create(recursive: true);
+        // 7zip did not write it out. The check after the move reports it.
+        case FileSystemEntityType.notFound:
+          break;
+        default:
+          await retryWhileFileBusy(
+            () => File(from).rename(to),
+            description: "Moving $from to $to",
+          );
+      }
+    }
+
+    // What is left are files, and folders with nothing in them. One after
+    // another: several at once was measured to be four times slower when the
+    // files replace existing ones.
+    for (final path in paths) {
+      if (!folders.contains(path) && !isInsideMovedFolder(path)) {
+        await moveOne(path);
+      }
+    }
+  }
+
+  static final _trailingDotsAndSpaces = RegExp(r'(?<=[^\\/. ])[. ]+(?=[\\/]|$)');
+
+  /// Returns the path 7zip writes [pathInArchive] to.
+  ///
+  /// Windows cannot use a file or folder name that ends in a dot or a space,
+  /// so 7zip writes an underscore in place of each: "Mod." becomes "Mod_".
+  static String _pathOnDisk(String pathInArchive) => Platform.isWindows
+      ? pathInArchive.replaceAllMapped(
+          _trailingDotsAndSpaces,
+          (match) => '_' * match[0]!.length,
+        )
+      : pathInArchive;
+
   /// Lists entries with sizes, checksums, and directory flags for verification.
   Future<List<SevenZipListedEntry>> listEntriesWithDetails(
     File archiveFile,
   ) async {
     final result = await Process.run(sevenZipExecutable.path, [
       'l',
+      _noPassword,
       '-slt',
       '-sccUTF-8',
       archiveFile.path,
@@ -512,6 +831,7 @@ class SevenZip implements ArchiveInterface {
   Future<bool> testArchive(File archiveFile) async {
     final result = await Process.run(sevenZipExecutable.path, [
       't',
+      _noPassword,
       archiveFile.path,
     ]);
 
@@ -616,6 +936,7 @@ class SevenZip implements ArchiveInterface {
   ) async {
     final process = await Process.start(sevenZipExecutable.path, [
       'x',
+      _noPassword,
       archiveFile.path,
       '-y',
       '-so',
@@ -684,6 +1005,22 @@ class SevenZip implements ArchiveInterface {
 
     if (stderr != null && stderr.trim().isNotEmpty) {
       buffer.writeln('\n7z stderr: ${stderr.trim()}');
+    }
+
+    final output = '$stdout\n$stderr';
+
+    // What 7zip says when the empty password from [_noPassword] is refused.
+    if (output.contains('Wrong password')) {
+      buffer.writeln('\nError: The archive is password-protected.');
+      return buffer.toString();
+    }
+
+    // The rest looks at what the file holds, to say what it is if not an
+    // archive. That only applies when 7zip can't open the file. When it
+    // opened the archive and failed at something else, such as a damaged file
+    // inside it or a folder it can't write to, its own error says what.
+    if (!output.contains('Cannot open the file as')) {
+      return buffer.toString();
     }
 
     try {

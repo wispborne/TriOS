@@ -8,6 +8,7 @@ import 'package:trios/utils/extensions.dart';
 import 'package:trios/widgets/checkbox_with_label.dart';
 import 'package:trios/widgets/mod_icon.dart';
 import 'package:trios/widgets/moving_tooltip.dart';
+import 'package:trios/widgets/text_trios.dart';
 import 'package:trios/widgets/text_with_icon.dart';
 
 /// One selectable mod in the install dialog. [tag] lets the caller identify
@@ -309,6 +310,12 @@ class _ModInstallSelectionDialogState<T>
     final iconColor = theme.iconTheme.color?.withValues(alpha: 0.7);
     const iconSize = 20.0;
     const subtitleSize = 14.0;
+    // Two different mods with the same name would look identical without it.
+    final showId = widget.choices.any(
+      (other) =>
+          other.modInfo.modInfo.id != modInfo.id &&
+          other.modInfo.modInfo.nameOrId == modInfo.nameOrId,
+    );
 
     return MovingTooltipWidget.framed(
       tooltipWidget: ConstrainedBox(
@@ -363,6 +370,18 @@ class _ModInstallSelectionDialogState<T>
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
+                if (showId)
+                  Flexible(
+                    child: Text(
+                      modInfo.id,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: subtitleSize,
+                        color: iconColor,
+                      ),
+                    ),
+                  ),
               ],
             ),
             // Version + game version.
@@ -404,10 +423,11 @@ class _ModInstallSelectionDialogState<T>
             // File path.
             TextWithIcon(
               leading: Icon(Icons.folder, size: iconSize, color: iconColor),
-              text: choice.modInfo.extractedFile.relativePath,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: subtitleSize),
+              widget: TextTriOS(
+                choice.modInfo.extractedFile.relativePath,
+                maxLines: 1,
+                style: const TextStyle(fontSize: subtitleSize),
+              ),
             ),
             // Description.
             Padding(

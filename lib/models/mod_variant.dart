@@ -110,7 +110,8 @@ class ModVariant with ModVariantMappable implements Comparable<ModVariant> {
   }
 
   static String generateUniqueVariantFolderName(ModInfo modInfo) =>
-      "${modInfo.name?.take(100)}-${modInfo.version}".fixFilenameForFileSystem();
+      "${modInfo.nameOrId.take(100)}-${modInfo.version}"
+          .fixFilenameForFileSystem();
 
   /// Don't use this for sorting! Use ModVariant directly, as it has multiple fallbacks.
   ///

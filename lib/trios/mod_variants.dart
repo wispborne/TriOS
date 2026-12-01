@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mutex/mutex.dart';
 import 'package:path/path.dart' as p;
 import 'package:trios/models/mod_variant.dart';
+import 'package:trios/thirdparty/dartx/iterable.dart' show IterableDistinctBy;
 import 'package:trios/trios/constants.dart';
 import 'package:trios/trios/mod_list_cache.dart';
 import 'package:trios/utils/debouncer.dart';
@@ -178,8 +179,10 @@ class ModVariantsNotifier extends AsyncNotifier<List<ModVariant>> {
       // Only existing folders can be rescanned. Folders that are gone
       // (deleted or renamed) still get their old entries removed from state
       // below — otherwise a deleted mod would linger until a full rescan.
+      // A folder listed twice is read once, or its mod would be listed twice.
       final folders = onlyFolders
           ?.where((d) => d.existsSync())
+          .distinctBy((d) => d.path)
           .toList(growable: false);
 
       final variants = folders == null

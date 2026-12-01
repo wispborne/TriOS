@@ -357,6 +357,10 @@ class Download {
   /// [Download] objects that don't carry [ModInfo]).
   final ValueNotifier<ModVariant?> installedVariant = ValueNotifier(null);
 
+  /// The mod being installed from the downloaded file, once the file has been
+  /// read. Unlike [ModDownload.modInfo], this is the version in the file.
+  final ValueNotifier<ModInfo?> installingMod = ValueNotifier(null);
+
   Download(this.id, this.displayName, this.task, {this.sourceHint});
 
   /// Whether installation completed with an error.

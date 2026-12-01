@@ -34,7 +34,7 @@ extension DownloadStatusExtension on DownloadStatus {
       case DownloadStatus.queued:
         return "Queued";
       case DownloadStatus.retrievingFileInfo:
-        return "Retrieving File Info";
+        return "Retrieving file info...";
       case DownloadStatus.downloading:
         return "Downloading";
       case DownloadStatus.completed:

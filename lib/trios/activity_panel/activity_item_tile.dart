@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:trios/dashboard/mod_summary_widget.dart';
 import 'package:trios/mod_manager/mod_manager_logic.dart';
 import 'package:trios/models/download_progress.dart';
-import 'package:trios/models/mod_variant.dart';
+import 'package:trios/models/mod.dart';
 import 'package:trios/trios/activity_panel/activity_entry.dart';
 import 'package:trios/trios/activity_panel/activity_panel_controller.dart';
 import 'package:trios/trios/app_state.dart';
@@ -304,9 +304,57 @@ class CompletedActivityTile extends ConsumerWidget {
   }
 }
 
+/// The icon of an installed version of [modId], if there is one. While a mod
+/// is being installed, its own files aren't in place yet, so this is the only
+/// icon there is to show for an update.
+String? installedModIconPath(List<Mod> mods, String? modId) {
+  if (modId == null) return null;
+  return mods
+      .firstWhereOrNull((mod) => mod.id == modId)
+      ?.findHighestVersion
+      ?.iconFilePath;
+}
+
+/// A mod's name in an in-progress activity row, with its version after it
+/// when known. Matches the title of [CompletedActivityTile].
+class ActivityRowTitle extends StatelessWidget {
+  final String name;
+  final String? version;
+
+  const ActivityRowTitle({super.key, required this.name, this.version});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      spacing: 8,
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (version != null)
+          Text(
+            version!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Displays a single in-progress download/install as a card.
 /// Listens to the download's ValueNotifiers for live progress updates.
-class InProgressActivityTile extends StatelessWidget {
+class InProgressActivityTile extends ConsumerWidget {
   final Download download;
   final VoidCallback? onCancel;
 
@@ -317,7 +365,8 @@ class InProgressActivityTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mods = ref.watch(AppState.mods);
     return ListenableBuilder(
       listenable: Listenable.merge([
         download.task.status,
@@ -325,18 +374,21 @@ class InProgressActivityTile extends StatelessWidget {
         download.installProgress,
         download.installComplete,
         download.installedVariant,
+        download.installingMod,
       ]),
-      builder: (context, _) => _buildContent(context),
+      builder: (context, _) => _buildContent(context, mods),
     );
   }
 
-  String? _resolveIconPath() {
+  String? _resolveIconPath(List<Mod> mods) {
     final installed = download.installedVariant.value;
     if (installed != null) return installed.iconFilePath;
-    if (download is ModDownload) {
-      return ModVariant.iconCache[(download as ModDownload).modInfo.id];
-    }
-    return null;
+    final modDownload = download;
+    return installedModIconPath(
+      mods,
+      download.installingMod.value?.id ??
+          (modDownload is ModDownload ? modDownload.modInfo.id : null),
+    );
   }
 
   Widget _buildIcon(
@@ -344,8 +396,9 @@ class InProgressActivityTile extends StatelessWidget {
     bool isInstalling,
     DownloadStatus status,
     ThemeData theme,
+    List<Mod> mods,
   ) {
-    final iconPath = _resolveIconPath();
+    final iconPath = _resolveIconPath(mods);
     return MovingTooltipWidget.text(
       message: isInstalling ? 'Installing...' : status.displayString,
       child: iconPath != null
@@ -354,7 +407,7 @@ class InProgressActivityTile extends StatelessWidget {
     );
   }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, List<Mod> mods) {
     final theme = Theme.of(context);
     final status = download.task.status.value;
     final dlAmount = download.task.downloaded.value;
@@ -366,21 +419,35 @@ class InProgressActivityTile extends StatelessWidget {
     String statusText;
     TriOSDownloadProgress? progressValue;
 
+    // A bar that has no count of its own shows the status text instead, so
+    // a moving bar always says what it's waiting on.
     if (isInstalling) {
       statusText = installProgress?.customStatus ?? 'Installing...';
       progressValue =
-          installProgress ?? TriOSDownloadProgress(0, 0, isIndeterminate: true);
+          installProgress ??
+          TriOSDownloadProgress(
+            0,
+            0,
+            isIndeterminate: true,
+            customStatus: statusText,
+          );
     } else if (status == DownloadStatus.downloading) {
       statusText = 'Downloading...';
       progressValue = TriOSDownloadProgress(
         dlAmount.bytesReceived,
         dlAmount.totalBytes,
         isIndeterminate: dlAmount.totalBytes == 0,
+        customStatus: dlAmount.bytesReceived == 0 ? statusText : null,
       );
     } else if (status == DownloadStatus.queued ||
         status == DownloadStatus.retrievingFileInfo) {
       statusText = status.displayString;
-      progressValue = TriOSDownloadProgress(0, 0, isIndeterminate: true);
+      progressValue = TriOSDownloadProgress(
+        0,
+        0,
+        isIndeterminate: true,
+        customStatus: statusText,
+      );
     } else {
       statusText = status.displayString;
       progressValue = null;
@@ -407,15 +474,11 @@ class InProgressActivityTile extends StatelessWidget {
           Row(
             spacing: 8,
             children: [
-              _buildIcon(statusIcon, isInstalling, status, theme),
+              _buildIcon(statusIcon, isInstalling, status, theme, mods),
               Expanded(
-                child: Text(
-                  download.displayName,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: ActivityRowTitle(
+                  name: download.displayName,
+                  version: download.installingMod.value?.version?.toString(),
                 ),
               ),
               if (onCancel != null)

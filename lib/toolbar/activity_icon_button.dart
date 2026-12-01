@@ -184,7 +184,8 @@ class _ActivityIconButtonState extends ConsumerState<ActivityIconButton> {
 
     return OverlayPortal(
       controller: _popupController,
-      overlayChildBuilder: (_) => _ActivityPopup(link: _popupLink),
+      overlayChildBuilder: (_) =>
+          _ActivityPopup(link: _popupLink, anchorContext: context),
       child: result,
     );
   }
@@ -244,7 +245,11 @@ class _ActivityTooltipContent extends ConsumerWidget {
 class _ActivityPopup extends ConsumerStatefulWidget {
   final LayerLink link;
 
-  const _ActivityPopup({required this.link});
+  /// The activity button. The popup hangs below it, and uses its position to
+  /// work out how much room there is down to the bottom of the window.
+  final BuildContext anchorContext;
+
+  const _ActivityPopup({required this.link, required this.anchorContext});
 
   @override
   ConsumerState<_ActivityPopup> createState() => _ActivityPopupState();
@@ -260,7 +265,27 @@ class _ActivityPopupState extends ConsumerState<_ActivityPopup>
       }
     });
 
+  final _scrollController = ScrollController();
+
   bool _hovering = false;
+
+  /// The gap between the activity button and the popup.
+  static const _gapBelowButton = 4.0;
+
+  /// How tall the popup may be in a window [windowHeight] tall: from just
+  /// below the activity button to 8 above the bottom of the window. Past
+  /// that, its rows scroll.
+  double _maxHeight(double windowHeight) {
+    final overlay = Overlay.of(context).context.findRenderObject();
+    final button = widget.anchorContext.findRenderObject();
+    if (overlay is! RenderBox || button is! RenderBox || !button.hasSize) {
+      return windowHeight;
+    }
+    final buttonBottom = button
+        .localToGlobal(Offset(0, button.size.height), ancestor: overlay)
+        .dy;
+    return windowHeight - buttonBottom - _gapBelowButton - 8;
+  }
 
   @override
   void initState() {
@@ -275,6 +300,7 @@ class _ActivityPopupState extends ConsumerState<_ActivityPopup>
   @override
   void dispose() {
     _countdown.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -334,7 +360,7 @@ class _ActivityPopupState extends ConsumerState<_ActivityPopup>
       showWhenUnlinked: false,
       targetAnchor: Alignment.bottomRight,
       followerAnchor: Alignment.topRight,
-      offset: const Offset(0, 4),
+      offset: const Offset(0, _gapBelowButton),
       child: Align(
         alignment: Alignment.topRight,
         child: MouseRegion(
@@ -346,107 +372,158 @@ class _ActivityPopupState extends ConsumerState<_ActivityPopup>
             _hovering = false;
             _countdown.forward();
           },
-          child: TooltipFrame(
-            padding: .zero,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const .only(left: 16, right: 8, top: 8, bottom: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            entries.isEmpty
-                                ? (isDownloading
-                                      ? 'Downloading...'
-                                      : 'Installing...')
-                                : entries.length == 1
-                                ? 'Mod installed'
-                                : 'Mods installed',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (enableable.length >= 2)
-                          MovingTooltipWidget.text(
-                            message: 'Enable all newly installed mods',
-                            child: TextButton.icon(
-                              onPressed: () async {
-                                await ref
-                                    .read(modManager.notifier)
-                                    .enableMultiple(enableable);
-                              },
-                              icon: const Icon(
-                                Icons.power_settings_new,
-                                size: 14,
-                              ),
-                              label: const Text('Enable All'),
-                              style: TextButton.styleFrom(
-                                padding: .symmetric(horizontal: 8, vertical: 4),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          child: _HeightLimit(
+            maxHeight: _maxHeight,
+            child: TooltipFrame(
+              padding: .zero,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                // Keeps the countdown bar inside the frame's rounded corners.
+                child: ClipRRect(
+                  borderRadius: .circular(TriOSThemeConstants.cornerRadius - 1),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const .symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entries.isEmpty
+                                    ? (isDownloading
+                                          ? 'Downloading...'
+                                          : 'Installing...')
+                                    : entries.length == 1
+                                    ? 'Mod installed'
+                                    : 'Mods installed',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                        MovingTooltipWidget.text(
-                          message: 'Hide this popup',
-                          child: IconButton(
-                            icon: const Icon(Icons.close, size: 14),
-                            onPressed: () {
-                              ref
-                                  .read(recentInstallPopupProvider.notifier)
-                                  .clear();
-                              ref
-                                  .read(activityStartedPopupProvider.notifier)
-                                  .clear();
-                            },
-                            style: IconButton.styleFrom(
-                              padding: .all(4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            if (enableable.length >= 2)
+                              MovingTooltipWidget.text(
+                                message: 'Enable all newly installed mods',
+                                child: TextButton.icon(
+                                  onPressed: () async {
+                                    await ref
+                                        .read(modManager.notifier)
+                                        .enableMultiple(enableable);
+                                  },
+                                  icon: const Icon(
+                                    Icons.power_settings_new,
+                                    size: 14,
+                                  ),
+                                  label: const Text('Enable All'),
+                                  style: TextButton.styleFrom(
+                                    padding: .symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ),
+                            // Same size as the Clear button on each row below,
+                            // so the two line up.
+                            MovingTooltipWidget.text(
+                              message: 'Hide this popup',
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: IconButton(
+                                  padding: .zero,
+                                  iconSize: 14,
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    ref
+                                        .read(recentInstallPopupProvider.notifier)
+                                        .clear();
+                                    ref
+                                        .read(activityStartedPopupProvider.notifier)
+                                        .clear();
+                                  },
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  for (final e in batchEntries) BatchEntryTile(entry: e),
-                  for (final d in downloads)
-                    InProgressActivityTile(
-                      download: d,
-                      onCancel: () =>
-                          ref.read(downloadManager.notifier).cancelDownload(d),
-                    ),
-                  for (final entry in entries)
-                    CompletedActivityTile(
-                      entry: entry,
-                      showActions: true,
-                      onClear: () => ref
-                          .read(recentInstallPopupProvider.notifier)
-                          .remove(entry),
-                    ),
-                  // Shrinking bar showing time until the popup auto-dismisses.
-                  Padding(
-                    padding: const .only(top: 4),
-                    child: AnimatedBuilder(
-                      animation: _countdown,
-                      builder: (_, _) => ThemedLinearProgressIndicator(
-                        value: 1.0 - _countdown.value,
-                        minHeight: 3,
-                        backgroundColor: Colors.transparent,
                       ),
-                    ),
+                      const Divider(height: 1),
+                      // The rows scroll when there are too many for the window.
+                      // The title above and the countdown below stay put.
+                      Flexible(
+                        child: Scrollbar(
+                          controller: _scrollController,
+                          thumbVisibility: true,
+                          child: ListView(
+                            controller: _scrollController,
+                            shrinkWrap: true,
+                            padding: const .symmetric(vertical: 4),
+                            children: [
+                              for (final e in batchEntries)
+                                BatchEntryTile(entry: e),
+                              for (final d in downloads)
+                                InProgressActivityTile(
+                                  download: d,
+                                  onCancel: () => ref
+                                      .read(downloadManager.notifier)
+                                      .cancelDownload(d),
+                                ),
+                              for (final entry in entries)
+                                CompletedActivityTile(
+                                  entry: entry,
+                                  showActions: true,
+                                  onClear: () => ref
+                                      .read(recentInstallPopupProvider.notifier)
+                                      .remove(entry),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Shrinking bar showing time until the popup auto-dismisses.
+                      AnimatedBuilder(
+                        animation: _countdown,
+                        builder: (_, _) => ThemedLinearProgressIndicator(
+                          value: 1.0 - _countdown.value,
+                          minHeight: 3,
+                          backgroundColor: Colors.transparent,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Limits [child]'s height to what [maxHeight] returns for the height of the
+/// space this widget is laid out in.
+///
+/// The limit is worked out during layout, so it is right on the same frame
+/// the window is resized. Worked out during build, it would be based on the
+/// window's size from the frame before.
+class _HeightLimit extends StatelessWidget {
+  final double Function(double availableHeight) maxHeight;
+  final Widget child;
+
+  const _HeightLimit({required this.maxHeight, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: maxHeight(constraints.maxHeight),
+        ),
+        child: child,
       ),
     );
   }

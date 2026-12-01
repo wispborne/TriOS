@@ -1250,6 +1250,8 @@ void main() {
     });
   });
 
+  // Timings on shared build machines swing too much to compare, so these
+  // run only on a developer's computer.
   group('Install speed compared to unzipping straight into a folder', () {
     /// Installs and plainly unzips [archive] in turn, [rounds] times, and
     /// keeps the fastest of each. Taking turns keeps disk caching fair.
@@ -1318,7 +1320,7 @@ void main() {
       });
 
       await compare(archive, allowedSlowdown: 1.5);
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }, timeout: const Timeout(Duration(minutes: 5)), tags: 'local-only');
 
     test('thousands of small files over a folder of the same name', () async {
       final random = Random(3);
@@ -1359,7 +1361,7 @@ void main() {
         run.total,
         lessThan(unzipWatch.elapsed * 2 + const Duration(milliseconds: 500)),
       );
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }, timeout: const Timeout(Duration(minutes: 5)), tags: 'local-only');
 
     test('mod with a few large files', () async {
       final random = Random(2);
@@ -1373,6 +1375,6 @@ void main() {
       });
 
       await compare(archive, allowedSlowdown: 1.5);
-    }, timeout: const Timeout(Duration(minutes: 5)));
+    }, timeout: const Timeout(Duration(minutes: 5)), tags: 'local-only');
   });
 }

@@ -346,6 +346,48 @@ class ModProfileManagerNotifier
     return [...toSwap, ...toEnable, ...toDisable];
   }
 
+  /// Turns the [changes] from [computeModProfileChanges] into the variant
+  /// changes that activating the profile makes, in the same order.
+  ///
+  /// Missing mods are skipped. A missing version is replaced by its
+  /// substitute (`toVariantAlternate`), which is what the activate dialog
+  /// promises. A missing version with no substitute is skipped.
+  static List<ModProfileActivationStep> computeActivationSteps(
+    List<ModChange> changes,
+  ) {
+    final steps = <ModProfileActivationStep>[];
+    for (final change in changes) {
+      final mod = change.mod;
+      if (mod == null) continue;
+
+      switch (change.changeType) {
+        case ModChangeType.missingMod:
+          continue;
+        case ModChangeType.missingVariant:
+          final substitute = change.toVariantAlternate;
+          if (substitute == null) continue;
+          steps.add(
+            ModProfileActivationStep(
+              mod: mod,
+              variant: substitute,
+              isSubstitute: true,
+            ),
+          );
+        case ModChangeType.enable:
+        case ModChangeType.disable:
+        case ModChangeType.swap:
+          steps.add(
+            ModProfileActivationStep(
+              mod: mod,
+              variant: change.toVariant,
+              isSubstitute: false,
+            ),
+          );
+      }
+    }
+    return steps;
+  }
+
   static ModVariant? _calculateBestAlternateForMissingVariant(
     Mod? mod,
     ShallowModVariant? modProfileVariant,
@@ -400,28 +442,26 @@ class ModProfileManagerNotifier
       modVariantsNotifier.shouldAutomaticallyReloadOnFilesChanged = false;
       isChangingModProfileProvider = true;
 
-      for (final change in changes) {
-        if (change.changeType == ModChangeType.missingMod ||
-            change.changeType == ModChangeType.missingVariant) {
-          Fimber.w(
-            "Cannot apply change for modId ${change.modId} due to missing mod or variant.",
-          );
-          continue; // Skip missing mods or variants
-        }
+      final steps = computeActivationSteps(changes);
+      final skippedModIds = changes
+          .map((change) => change.modId)
+          .toSet()
+          .difference(steps.map((step) => step.mod.id).toSet());
+      for (final modId in skippedModIds) {
+        Fimber.w(
+          "Cannot apply change for modId $modId due to missing mod or variant.",
+        );
+      }
 
-        final mod = change.mod;
-        if (mod == null) {
-          Fimber.w("Mod not found for change ${change.toVariant?.smolId}.");
-          continue;
-        }
-
+      for (final step in steps) {
         Fimber.d(
-          "Changing active mod variant for ${mod.id} to ${change.toVariant?.smolId}.",
+          "Changing active mod variant for ${step.mod.id} to ${step.variant?.smolId}"
+          "${step.isSubstitute ? " (substitute for a missing version)" : ""}.",
         );
         // Should check for game version, but we don't have a WidgetRef here.
         await modManagerNotifier.changeActiveModVariant(
-          mod,
-          change.toVariant,
+          step.mod,
+          step.variant,
           notifyWatchers: false,
           validateDependencies: false,
         );
@@ -595,9 +635,7 @@ class ModProfileManagerNotifier
             TextButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                ref
-                    .read(modProfilesProvider.notifier)
-                    .activateModProfile(profile.id);
+                activateModProfile(profile.id);
               },
               icon: hasMissingModsOrVariants ? const Icon(Icons.warning) : null,
               label: Text(
@@ -610,10 +648,8 @@ class ModProfileManagerNotifier
               TextButton.icon(
                 onPressed: () {
                   Navigator.of(context).pop();
-
-                  ref.read(modProfilesProvider.notifier)
-                    ..cloneModProfile(profile)
-                    ..activateModProfile(profile.id);
+                  cloneModProfile(profile);
+                  activateModProfile(profile.id);
                 },
                 icon: const SvgImageIcon("assets/images/icon-clone.svg"),
                 label: const Text('Back up Profile & Activate'),
@@ -840,6 +876,24 @@ class ModProfileManagerNotifier
 }
 
 enum ModChangeType { enable, disable, swap, missingMod, missingVariant }
+
+/// One variant change made while activating a mod profile.
+class ModProfileActivationStep {
+  final Mod mod;
+
+  /// The variant to enable, or null to disable the mod.
+  final ModVariant? variant;
+
+  /// True when [variant] stands in for a version the profile wants but
+  /// isn't installed.
+  final bool isSubstitute;
+
+  ModProfileActivationStep({
+    required this.mod,
+    required this.variant,
+    required this.isSubstitute,
+  });
+}
 
 class ModChange {
   final String modId;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -18,14 +19,33 @@ class SafeResizeImage extends ImageProvider<SafeResizeImageKey> {
   }) : assert(maxWidth > 0),
        assert(maxHeight > 0);
 
+  /// Answers at once when the wrapped provider does, the way Flutter's own
+  /// `ResizeImage` does. Then a picture that is already in the image cache
+  /// shows on the first frame instead of one frame later.
   @override
-  Future<SafeResizeImageKey> obtainKey(ImageConfiguration configuration) async {
-    return SafeResizeImageKey(
+  Future<SafeResizeImageKey> obtainKey(ImageConfiguration configuration) {
+    SafeResizeImageKey keyFor(Object providerKey) => SafeResizeImageKey(
       imageProvider: imageProvider,
-      providerKey: await imageProvider.obtainKey(configuration),
+      providerKey: providerKey,
       maxWidth: maxWidth,
       maxHeight: maxHeight,
     );
+
+    Completer<SafeResizeImageKey>? completer;
+    SynchronousFuture<SafeResizeImageKey>? result;
+    imageProvider.obtainKey(configuration).then((providerKey) {
+      if (completer == null) {
+        result = SynchronousFuture(keyFor(providerKey));
+      } else {
+        completer.complete(keyFor(providerKey));
+      }
+    }, onError: (Object error, StackTrace stack) {
+      // Only a key that arrives later can fail, so the completer exists.
+      completer!.completeError(error, stack);
+    });
+    if (result != null) return result!;
+    completer = Completer<SafeResizeImageKey>();
+    return completer.future;
   }
 
   @override

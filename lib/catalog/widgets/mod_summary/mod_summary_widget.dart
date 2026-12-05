@@ -203,17 +203,24 @@ class _HeaderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Centered up and down, so a wide picture sits level with the text rather
+    // than at the top with empty space under it.
     return Row(
-      crossAxisAlignment: .start,
+      crossAxisAlignment: .center,
       spacing: 12,
       children: [
         if (config.showImage)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: config.imageSize,
-              maxHeight: config.imageSize,
+          // A fixed box, so the text beside it doesn't move when the picture
+          // loads. The card's copy of the picture is shown until then.
+          SizedBox.square(
+            dimension: config.imageSize,
+            child: Center(
+              child: ModImage(
+                mod: data,
+                size: config.imageSize.round(),
+                placeholderSize: ModImage.cardSize,
+              ),
             ),
-            child: ModImage(mod: data, size: config.imageSize.round()),
           ),
         Expanded(
           child: _InfoColumn(

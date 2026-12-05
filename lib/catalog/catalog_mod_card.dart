@@ -344,7 +344,10 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
                                   minWidth: 60.0,
                                   maxHeight: 60.0,
                                 ),
-                                child: ModImage(mod: enrichedMod, size: 60),
+                                child: ModImage(
+                                  mod: enrichedMod,
+                                  size: ModImage.cardSize,
+                                ),
                               ),
                             ],
                           ),
@@ -896,10 +899,23 @@ class CatalogGameVersionBadge extends ConsumerWidget {
 }
 
 class ModImage extends StatelessWidget {
+  /// The [size] the catalog card shows the picture at.
+  static const cardSize = 60;
+
   final CatalogMod mod;
   final int? size;
 
-  const ModImage({super.key, required this.mod, this.size});
+  /// The [size] of a smaller copy of this picture that is likely loaded
+  /// already, such as the catalog card's. That copy is shown until this one
+  /// has loaded, so the picture appears at once.
+  final int? placeholderSize;
+
+  const ModImage({
+    super.key,
+    required this.mod,
+    this.size,
+    this.placeholderSize,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -930,11 +946,23 @@ class ModImage extends StatelessWidget {
         source,
         fit: BoxFit.scaleDown,
         cacheWidth: size == null ? null : size! * 2,
+        placeholder: placeholderSize == null
+            ? null
+            : _buildImage(
+                source,
+                fit: BoxFit.scaleDown,
+                cacheWidth: placeholderSize! * 2,
+              ),
       ),
     );
   }
 
-  Widget _buildImage(ModImageSource source, {BoxFit? fit, int? cacheWidth}) {
+  Widget _buildImage(
+    ModImageSource source, {
+    BoxFit? fit,
+    int? cacheWidth,
+    Widget? placeholder,
+  }) {
     final ImageProvider<Object> imageProvider = switch (source) {
       WebModImage(:final url) => NetworkImage(url),
       FileModImage(:final file) => FileImage(file),
@@ -950,6 +978,9 @@ class ModImage extends StatelessWidget {
     return Image(
       image: resizedProvider,
       fit: fit,
+      frameBuilder: placeholder == null
+          ? null
+          : (_, child, frame, _) => frame == null ? placeholder : child,
       errorBuilder: (_, _, _) => _defaultImage(),
     );
   }

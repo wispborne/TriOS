@@ -5,8 +5,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.13.1
-  flutter: '3.47.1'
+  sdk: ^3.14.0
+  flutter: '3.50.1'
 
 # To automatically upgrade your package dependencies to the latest versions,
 # consider running `flutter pub upgrade --major-versions`. Alternatively,
@@ -48,7 +48,7 @@ dependencies:
   logger: ^2.5.0
   flutter_markdown_plus: ^1.0.7
   material_symbols_icons: ^4.2960.0
-  material_ui: ^1.0.0
+  material_ui: ^1.12.0
   msgpack_dart: ^1.0.1
   multi_split_view: ^3.6.0
   mutex: ^3.1.0

@@ -25,9 +25,6 @@ linter:
     # avoid_print: false  # Uncomment to disable the `avoid_print` rule
     # prefer_single_quotes: true  # Uncomment to enable the `prefer_single_quotes` rule
 analyzer:
-  plugins:
-    - custom_lint
-
   exclude: [build/**, lib/**.freezed.dart, lib/**.g.dart,lib/libarchive/libarchive_bindings.dart, android/**, ios/**, web/**, windows/**, macos/**, linux/**]
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

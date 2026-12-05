@@ -168,6 +168,40 @@ Future<void> _ensureWindowIsVisible() async {
   );
 }
 
+/// Resizes the window by one pixel and back, so the app redraws at the right
+/// size.
+///
+/// On Windows the app sometimes keeps drawing at the size the window had before
+/// startup resized it. The picture ends up in the wrong place inside the window,
+/// squashed or with a black gap, or the whole window stays black. The app's own
+/// idea of the window size is right the whole time. It's the drawing surface
+/// underneath that's out of date, and nothing in Dart can see or set it. An
+/// actual resize is the only thing that rebuilds it, which is why dragging the
+/// window edge clears the problem. This does the same thing once,
+/// automatically. The real bug is in Flutter's Windows code; this works around
+/// it.
+Future<void> _nudgeWindowToRedraw() async {
+  if (!Platform.isWindows) return;
+
+  try {
+    // Wait until a frame has actually been drawn, so the resize doesn't land in
+    // the same startup gap that causes the problem.
+    await WidgetsBinding.instance.endOfFrame;
+
+    // A maximized window is sized by Windows, and setting bounds would only
+    // un-maximize it.
+    if (await windowManager.isMaximized()) return;
+
+    final bounds = await windowManager.getBounds();
+    await windowManager.setBounds(
+      Rect.fromLTWH(bounds.left, bounds.top, bounds.width, bounds.height + 1),
+    );
+    await windowManager.setBounds(bounds);
+  } catch (e) {
+    Fimber.w("Unable to nudge the window into redrawing.", ex: e);
+  }
+}
+
 final shouldDebugRiverpod = false;
 
 void main(List<String> args) async {
@@ -448,7 +482,9 @@ void main(List<String> args) async {
 
   try {
     windowManager.waitUntilReadyToShow(
-      WindowOptions(size: windowFrame.size, minimumSize: minSize),
+      // No size here: the window was already sized above, and resizing it
+      // again after it appears is what leaves it black.
+      WindowOptions(minimumSize: minSize),
       () async {
         await windowManager.setPreventClose(true);
         await windowManager.show();
@@ -456,6 +492,7 @@ void main(List<String> args) async {
         if (settings?.isMaximized ?? false) {
           windowManager.maximize();
         }
+        await _nudgeWindowToRedraw();
       },
     );
   } catch (e) {
@@ -628,8 +665,8 @@ class TriOSAppState extends ConsumerState<TriOSApp> with WindowListener {
       // material_ui's. This copies our theme across so their widgets don't fall
       // back to Flutter's default colors. Remove once they've all moved to
       // material_ui.
-      // ignore: deprecated_member_use
       builder: (context, child) => HideTooltipsWhileScrolling(
+        // ignore: deprecated_member_use
         child: MaterialUiCompatibilityBridge(child: child!),
       ),
       home: const ToastificationConfigProvider(

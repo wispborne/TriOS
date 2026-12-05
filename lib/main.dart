@@ -825,16 +825,29 @@ class _DeepLinkRegistrationToast extends ConsumerWidget {
                           child: const Text('No thanks'),
                         ),
                         FilledButton(
-                          onPressed: () {
-                            ref
-                                .read(appSettings.notifier)
-                                .update(
-                                  (s) => s.copyWith(
-                                    deepLinkProtocolRegistered: true,
-                                  ),
-                                );
-                            ProtocolRegistration.register();
+                          onPressed: () async {
+                            final settings = ref.read(appSettings.notifier);
+                            final result = await ProtocolRegistration.register();
+                            // A failed registration leaves the setting off.
+                            settings.update(
+                              (s) => s.copyWith(
+                                deepLinkProtocolRegistered: result.succeeded,
+                              ),
+                            );
                             toastification.dismiss(item);
+                            final dialogContext =
+                                rootNavigatorKey.currentContext;
+                            if (!result.succeeded &&
+                                dialogContext != null &&
+                                dialogContext.mounted) {
+                              showAlertDialog(
+                                dialogContext,
+                                title: "Error",
+                                content: ProtocolRegistration.failureMessage(
+                                  result,
+                                ),
+                              );
+                            }
                           },
                           child: const Text('Enable'),
                         ),

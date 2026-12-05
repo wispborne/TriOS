@@ -1,28 +1,66 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:trios/trios/constants.dart';
 import 'package:trios/trios/deep_link/deep_link_parser.dart';
 import 'package:trios/utils/logging.dart';
+
+/// Runs an external program, like [Process.run]. Swappable in tests.
+typedef ProcessRunner = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments,
+);
+
+/// Outcome of [ProtocolRegistration.register].
+class ProtocolRegistrationResult {
+  /// Why registration failed, worded for the user. Null on success.
+  final String? error;
+
+  const ProtocolRegistrationResult.success() : error = null;
+
+  const ProtocolRegistrationResult.failure(String this.error);
+
+  bool get succeeded => error == null;
+
+  @override
+  String toString() => succeeded
+      ? 'ProtocolRegistrationResult(success)'
+      : 'ProtocolRegistrationResult(failure: $error)';
+}
 
 /// Registers or unregisters the `starsector-mod://` protocol handler
 /// on the current platform.
 ///
 /// - **Windows**: Writes/removes registry keys under HKCU\Software\Classes.
 /// - **macOS**: Handled via Info.plist at build time (always registered).
-/// - **Linux**: Copies/removes a .desktop file and runs xdg-mime.
+/// - **Linux**: Copies/removes a .desktop file and runs xdg-mime
+///   (see [LinuxProtocolRegistrar]).
 class ProtocolRegistration {
   /// Registers the protocol handler on the current platform.
-  static Future<void> register() async {
+  ///
+  /// Never throws. On failure, the result's [ProtocolRegistrationResult.error]
+  /// says what went wrong, for showing to the user.
+  static Future<ProtocolRegistrationResult> register() async {
+    ProtocolRegistrationResult result;
     try {
       if (Platform.isWindows) {
-        await _registerWindows();
+        result = await _registerWindows();
       } else if (Platform.isLinux) {
-        await _registerLinux();
+        result = await LinuxProtocolRegistrar.forCurrentUser().register();
+      } else {
+        // macOS: registration is via Info.plist, no runtime action needed.
+        result = const ProtocolRegistrationResult.success();
       }
-      // macOS: registration is via Info.plist, no runtime action needed.
-      Fimber.i('Protocol handler registered for $deepLinkScheme://');
     } catch (e) {
-      Fimber.e('Failed to register protocol handler', ex: e);
+      result = ProtocolRegistrationResult.failure(e.toString());
     }
+
+    if (result.succeeded) {
+      Fimber.i('Protocol handler registered for $deepLinkScheme://');
+    } else {
+      Fimber.e('Failed to register protocol handler: ${result.error}');
+    }
+    return result;
   }
 
   /// Unregisters the protocol handler on the current platform.
@@ -31,7 +69,7 @@ class ProtocolRegistration {
       if (Platform.isWindows) {
         await _unregisterWindows();
       } else if (Platform.isLinux) {
-        await _unregisterLinux();
+        await LinuxProtocolRegistrar.forCurrentUser().unregister();
       }
       Fimber.i('Protocol handler unregistered for $deepLinkScheme://');
     } catch (e) {
@@ -57,7 +95,7 @@ class ProtocolRegistration {
         // Always registered via Info.plist.
         return true;
       } else if (Platform.isLinux) {
-        return await _isRegisteredLinux();
+        return await LinuxProtocolRegistrar.forCurrentUser().isRegistered();
       }
     } catch (e) {
       Fimber.w('Error checking protocol registration', ex: e);
@@ -65,44 +103,33 @@ class ProtocolRegistration {
     return false;
   }
 
+  /// Text shown when [register] fails.
+  static String failureMessage(ProtocolRegistrationResult result) =>
+      "${Constants.appName} could not be set up to open 'Install with "
+      "${Constants.appName}' links.\n\n${result.error}";
+
   // ── Windows ──────────────────────────────────────────────────────────
 
   static String get _windowsCommand => '"${Platform.resolvedExecutable}" "%1"';
 
-  static Future<void> _registerWindows() async {
+  static Future<ProtocolRegistrationResult> _registerWindows() async {
     final command = _windowsCommand;
 
     // Use reg.exe to write keys — avoids needing to import win32_registry
     // directly here (keeps this file platform-agnostic at the import level).
     final regPath = r'HKCU\Software\Classes\' + deepLinkScheme;
 
-    await Process.run('reg', [
-      'add',
-      regPath,
-      '/ve',
-      '/d',
-      'URL:Starsector Mod Protocol',
-      '/f',
-    ]);
-
-    await Process.run('reg', [
-      'add',
-      regPath,
-      '/v',
-      'URL Protocol',
-      '/d',
-      '',
-      '/f',
-    ]);
-
-    await Process.run('reg', [
-      'add',
-      '$regPath\\shell\\open\\command',
-      '/ve',
-      '/d',
-      command,
-      '/f',
-    ]);
+    final steps = [
+      ['add', regPath, '/ve', '/d', 'URL:Starsector Mod Protocol', '/f'],
+      ['add', regPath, '/v', 'URL Protocol', '/d', '', '/f'],
+      ['add', '$regPath\\shell\\open\\command', '/ve', '/d', command, '/f'],
+    ];
+    // Exit codes are not checked here (unlike Linux); reg.exe is always
+    // present and writing to HKCU does not need elevation.
+    for (final args in steps) {
+      await Process.run('reg', args);
+    }
+    return const ProtocolRegistrationResult.success();
   }
 
   static Future<void> _unregisterWindows() async {
@@ -126,66 +153,155 @@ class ProtocolRegistration {
       return false;
     }
   }
+}
 
-  // ── Linux ────────────────────────────────────────────────────────────
+/// Linux packages that provide the programs used to register the handler,
+/// named in the error when a program is missing. The names are the same on
+/// Debian/Ubuntu, Fedora and Arch.
+@visibleForTesting
+const linuxPackageForProgram = {
+  'xdg-mime': 'xdg-utils',
+  'update-desktop-database': 'desktop-file-utils',
+};
 
-  static String get _linuxDesktopEntry => '''[Desktop Entry]
+/// Runs one external program as part of registration.
+///
+/// Returns null if it ran and exited with code 0. Otherwise returns why it
+/// failed, worded for the user: either the program could not be found (naming
+/// the package that provides it, if known), or it exited with an error.
+@visibleForTesting
+Future<String?> runRegistrationStep(
+  ProcessRunner run,
+  String executable,
+  List<String> arguments,
+) async {
+  final ProcessResult result;
+  try {
+    result = await run(executable, arguments);
+  } on ProcessException catch (e) {
+    Fimber.w('Could not run $executable: $e');
+    final package = linuxPackageForProgram[executable];
+    return package != null
+        ? "The program '$executable' was not found. "
+              "Install the '$package' package and try again."
+        : "The program '$executable' was not found.";
+  }
+
+  if (result.exitCode == 0) return null;
+
+  final stderr = result.stderr.toString().trim();
+  final stdout = result.stdout.toString().trim();
+  final output = stderr.isNotEmpty ? stderr : stdout;
+  return "'$executable ${arguments.join(' ')}' failed "
+      "(exit code ${result.exitCode})."
+      "${output.isNotEmpty ? '\n$output' : ''}";
+}
+
+/// Linux registration: a `.desktop` file in the user's applications folder
+/// that claims `x-scheme-handler/starsector-mod`, made the default with
+/// `xdg-mime` and indexed with `update-desktop-database`.
+class LinuxProtocolRegistrar {
+  static const desktopFileName = 'trios-starsector-mod.desktop';
+
+  final Directory applicationsDir;
+  final String executablePath;
+  final ProcessRunner run;
+
+  LinuxProtocolRegistrar({
+    required this.applicationsDir,
+    required this.executablePath,
+    this.run = Process.run,
+  });
+
+  factory LinuxProtocolRegistrar.forCurrentUser() => LinuxProtocolRegistrar(
+    applicationsDir: Directory(
+      '${Platform.environment['HOME']}/.local/share/applications',
+    ),
+    executablePath: Platform.resolvedExecutable,
+  );
+
+  File get desktopFile => File('${applicationsDir.path}/$desktopFileName');
+
+  String get desktopEntry =>
+      '''[Desktop Entry]
 Name=TriOS
-Exec="${Platform.resolvedExecutable}" %u
+Exec="$executablePath" %u
 Type=Application
 MimeType=x-scheme-handler/$deepLinkScheme;
 NoDisplay=true
 ''';
 
-  static File get _linuxDesktopFile => File(
-    '${Platform.environment['HOME']}/.local/share/applications/trios-starsector-mod.desktop',
-  );
-
-  static Future<void> _registerLinux() async {
-    final applicationsDir = _linuxDesktopFile.parent;
-    if (!applicationsDir.existsSync()) {
-      applicationsDir.createSync(recursive: true);
-    }
-
-    await _linuxDesktopFile.writeAsString(_linuxDesktopEntry);
-
-    await Process.run('xdg-mime', [
-      'default',
-      'trios-starsector-mod.desktop',
-      'x-scheme-handler/$deepLinkScheme',
-    ]);
-
-    // Rebuild mimeinfo.cache so the desktop entry is discoverable as a scheme
-    // handler. Without this, GNOME/GIO ignores the default association above
-    // and clicking a link shows "No Apps Available".
-    await Process.run('update-desktop-database', [applicationsDir.path]);
-  }
-
-  static Future<void> _unregisterLinux() async {
-    final applicationsDir =
-        '${Platform.environment['HOME']}/.local/share/applications';
-    final desktopFile = File('$applicationsDir/trios-starsector-mod.desktop');
-    if (desktopFile.existsSync()) {
-      await desktopFile.delete();
-    }
-    // Refresh the cache so the removed handler stops being advertised.
-    await Process.run('update-desktop-database', [applicationsDir]);
-  }
-
-  static Future<bool> _isRegisteredLinux() async {
+  /// Writes the desktop file and runs each program, stopping at the first
+  /// failure. On failure the desktop file is removed again, so nothing is
+  /// left half set up.
+  Future<ProtocolRegistrationResult> register() async {
     try {
-      final result = await Process.run('xdg-mime', [
+      if (!applicationsDir.existsSync()) {
+        applicationsDir.createSync(recursive: true);
+      }
+      await desktopFile.writeAsString(desktopEntry);
+    } catch (e) {
+      return ProtocolRegistrationResult.failure(
+        "Could not write '${desktopFile.path}'.\n$e",
+      );
+    }
+
+    final steps = [
+      [
+        'xdg-mime',
+        'default',
+        desktopFileName,
+        'x-scheme-handler/$deepLinkScheme',
+      ],
+      // Rebuild mimeinfo.cache so the desktop entry is discoverable as a
+      // scheme handler. Without this, GNOME/GIO ignores the default
+      // association above and clicking a link shows "No Apps Available".
+      ['update-desktop-database', applicationsDir.path],
+    ];
+    for (final step in steps) {
+      final error = await runRegistrationStep(run, step.first, step.sublist(1));
+      if (error != null) {
+        await _deleteDesktopFile();
+        return ProtocolRegistrationResult.failure(error);
+      }
+    }
+    return const ProtocolRegistrationResult.success();
+  }
+
+  Future<void> unregister() async {
+    await _deleteDesktopFile();
+    // Refresh the cache so the removed handler stops being advertised.
+    final error = await runRegistrationStep(run, 'update-desktop-database', [
+      applicationsDir.path,
+    ]);
+    if (error != null) {
+      Fimber.w(
+        'Could not refresh desktop database after unregistering: $error',
+      );
+    }
+  }
+
+  Future<bool> isRegistered() async {
+    try {
+      final result = await run('xdg-mime', [
         'query',
         'default',
         'x-scheme-handler/$deepLinkScheme',
       ]);
       final output = result.stdout.toString().trim();
       if (!output.contains('trios')) return false;
-      final desktopFile = _linuxDesktopFile;
       return await desktopFile.exists() &&
-          await desktopFile.readAsString() == _linuxDesktopEntry;
+          await desktopFile.readAsString() == desktopEntry;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<void> _deleteDesktopFile() async {
+    try {
+      if (desktopFile.existsSync()) await desktopFile.delete();
+    } catch (e) {
+      Fimber.w('Could not delete ${desktopFile.path}: $e');
     }
   }
 }

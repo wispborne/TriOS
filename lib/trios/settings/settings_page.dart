@@ -1332,19 +1332,27 @@ class _DeepLinkRegistrationButtonState
     final currentlyRegistered = _isRegistered ?? false;
     setState(() => _isWorking = true);
     try {
+      final settings = ref.read(appSettings.notifier);
+      ProtocolRegistrationResult? failure;
       if (currentlyRegistered) {
         await ProtocolRegistration.unregister();
       } else {
-        await ProtocolRegistration.register();
+        final result = await ProtocolRegistration.register();
+        if (!result.succeeded) failure = result;
       }
-      await ref
-          .read(appSettings.notifier)
-          .update(
-            (state) => state.copyWith(
-              deepLinkProtocolRegistered: !currentlyRegistered,
-            ),
-          );
+      // A failed registration leaves the setting off.
+      final nowRegistered = !currentlyRegistered && failure == null;
+      await settings.update(
+        (state) => state.copyWith(deepLinkProtocolRegistered: nowRegistered),
+      );
       await _refresh();
+      if (failure != null && mounted) {
+        await showAlertDialog(
+          context,
+          title: "Error",
+          content: ProtocolRegistration.failureMessage(failure),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isWorking = false);
     }

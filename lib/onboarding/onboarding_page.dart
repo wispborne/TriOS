@@ -9,6 +9,7 @@ import 'package:trios/trios/app_state.dart';
 import 'package:trios/trios/constants.dart';
 import 'package:trios/trios/deep_link/protocol_registration.dart';
 import 'package:trios/trios/settings/app_settings_logic.dart';
+import 'package:trios/utils/dialogs.dart';
 import 'package:trios/utils/extensions.dart';
 import 'package:trios/utils/platform_paths.dart';
 import 'package:trios/utils/util.dart';
@@ -498,6 +499,16 @@ class _OnboardingCarouselState extends ConsumerState<OnboardingCarousel> {
 
   Future<void> _saveSettings(BuildContext context) async {
     final settings = ref.read(appSettings.notifier);
+
+    // Register or unregister the protocol handler. A failed registration
+    // leaves the setting off and is reported below.
+    ProtocolRegistrationResult? registrationFailure;
+    if (enableDeepLinks) {
+      final result = await ProtocolRegistration.register();
+      if (!result.succeeded) registrationFailure = result;
+    } else {
+      ProtocolRegistration.unregister();
+    }
     // Must await: update() debounces the disk write 300ms, and softRestartApp
     // tears down the ProviderScope. If we don't wait, the rebuilt notifier
     // loads stale settings from disk and schedules its own write that races
@@ -511,15 +522,17 @@ class _OnboardingCarouselState extends ConsumerState<OnboardingCarousel> {
         )?.toDirectory(),
         keepLastNVersions: enableMultipleVersions ? lastNVersionsSetting : 1,
         allowCrashReporting: allowCrashReporting,
-        deepLinkProtocolRegistered: enableDeepLinks,
+        deepLinkProtocolRegistered:
+            enableDeepLinks && registrationFailure == null,
       ),
     );
 
-    // Register or unregister the protocol handler.
-    if (enableDeepLinks) {
-      ProtocolRegistration.register();
-    } else {
-      ProtocolRegistration.unregister();
+    if (registrationFailure != null && context.mounted) {
+      await showAlertDialog(
+        context,
+        title: "Error",
+        content: ProtocolRegistration.failureMessage(registrationFailure),
+      );
     }
 
     if (!context.mounted) return;

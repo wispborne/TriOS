@@ -51,9 +51,12 @@ class _SpoilerBlockState extends State<SpoilerBlock> {
                       color: theme.textTheme.bodyMedium?.color,
                     ),
                     const SizedBox(width: 4.0),
-                    Text(
-                      widget.label.isNotEmpty ? widget.label : 'Spoiler',
-                      style: theme.textTheme.labelLarge,
+                    // A long title wraps rather than running off the edge.
+                    Flexible(
+                      child: Text(
+                        widget.label.isNotEmpty ? widget.label : 'Spoiler',
+                        style: theme.textTheme.labelLarge,
+                      ),
                     ),
                   ],
                 ),

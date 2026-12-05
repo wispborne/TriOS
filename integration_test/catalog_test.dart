@@ -20,6 +20,7 @@ import 'package:trios/trios/navigation.dart';
 import 'package:trios/trios/settings/app_settings_logic.dart';
 import 'package:trios/trios/settings/settings.dart';
 import 'package:trios/utils/catalog_search.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'support/smoke.dart';
 
@@ -579,6 +580,41 @@ void main() {
       await s.tap(s.tip('Close'));
       await s.waitGone(s.text('Get it'));
       await clearSearch();
+    });
+
+    await step('a cut-off summary shows whole in a tooltip inside the '
+        'window (CAT-DLG-16)', () async {
+      // At the sandbox's usual size this summary fits in its three lines.
+      // A narrow window cuts it off. The dialog checks for that when it
+      // opens, so the window is narrowed first.
+      final usualSize = await windowManager.getSize();
+      await windowManager.setSize(Size(1100, usualSize.height));
+      try {
+        await search('industrial.evolution');
+        await s.tap(s.text('Industrial.Evolution'));
+        await s.waitFor(s.text('Get it'));
+        await s.hover(s.type('_Summary'));
+        final tooltip = s.type('TooltipFrame');
+        await s.waitFor(tooltip, what: 'the summary tooltip');
+        await s.shot('catalog-07b-summary-tooltip');
+
+        final view = s.tester.view;
+        final window = view.physicalSize / view.devicePixelRatio;
+        final rect = s.tester.getRect(tooltip.last);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: 'left: $rect');
+        expect(
+          rect.right,
+          lessThanOrEqualTo(window.width),
+          reason: 'right: $rect, window $window',
+        );
+        // As wide as the cards' hover summary at most, plus its frame.
+        expect(rect.width, lessThan(560), reason: 'width: $rect');
+
+        await s.tap(s.tip('Close'));
+        await s.waitGone(s.text('Get it'));
+      } finally {
+        await windowManager.setSize(usualSize);
+      }
     });
 
     await step('Escape closes the download menu, not the dialog '

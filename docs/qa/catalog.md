@@ -130,6 +130,7 @@ How: `test` = a step in the scripted test. `live` = by hand in a live session. `
 | CAT-DLG-13 | Rest the mouse on a link in the forum post. | The link's address shows in a bar at the bottom of the dialog. | live |
 | CAT-DLG-14 | Open "Other download options" (the arrow next to Install) and press Escape. | The menu lists the other downloads. Escape closes the menu only. A second Escape closes the dialog. | test |
 | CAT-DLG-15 | Scroll the side column. | Details has the save answers with the author's words, Category with "Original categories", and the dates. "More by <author>" and "Similar mods" open the mod they name. | live |
+| CAT-DLG-16 | Rest the mouse on a summary under the name that ends in "…" (Industrial.Evolution). | A tooltip shows the whole summary. It is no wider than the cards' hover summary and stays inside the window. | test |
 
 ### Browser panel
 

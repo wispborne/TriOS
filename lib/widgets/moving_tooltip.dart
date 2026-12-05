@@ -81,8 +81,6 @@ class _TooltipRenderBox extends RenderShiftedBox {
 
   @override
   void performLayout() {
-    child?.layout(constraints.loosen(), parentUsesSize: true);
-    final childSize = child?.size ?? Size.zero;
     size = constraints.biggest;
 
     final maxWidth = size.width;
@@ -91,6 +89,18 @@ class _TooltipRenderBox extends RenderShiftedBox {
         maxHeight - _mediaQuery.padding.top - _mediaQuery.padding.bottom;
     final availableWidth =
         maxWidth - _mediaQuery.padding.left - _mediaQuery.padding.right;
+
+    // No wider than the window minus the edge gap on both sides, so long
+    // text wraps instead of running off the screen.
+    final childMaxWidth = math.max(
+      0.0,
+      availableWidth - _windowEdgePadding * 2,
+    );
+    child?.layout(
+      constraints.loosen().copyWith(maxWidth: childMaxWidth),
+      parentUsesSize: true,
+    );
+    final childSize = child?.size ?? Size.zero;
 
     final upperLimitFromTop =
         (availableHeight - _windowEdgePadding) - childSize.height;

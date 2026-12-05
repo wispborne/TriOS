@@ -5,6 +5,7 @@ import 'package:flutter_color/flutter_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:trios/catalog/catalog_download_resolver.dart';
+import 'package:trios/catalog/catalog_link_opener.dart';
 import 'package:trios/catalog/catalog_mod_actions.dart';
 import 'package:trios/catalog/download_candidate_actions.dart';
 import 'package:trios/catalog/forum_data_manager.dart';
@@ -44,7 +45,7 @@ import 'package:trios/widgets/trios_app_icon.dart';
 
 class CatalogModCard extends ConsumerStatefulWidget {
   final CatalogMod gathered;
-  final void Function(String) linkLoader;
+  final CatalogLinkOpener openLink;
   final bool isSelected;
   final VersionCheckComparison? versionCheckComparison;
 
@@ -55,7 +56,7 @@ class CatalogModCard extends ConsumerStatefulWidget {
   const CatalogModCard({
     super.key,
     required this.gathered,
-    required this.linkLoader,
+    required this.openLink,
     this.isSelected = false,
     this.versionCheckComparison,
     this.canUseEmbeddedBrowser = true,
@@ -69,6 +70,9 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
   CatalogMod get _catalogMod => widget.gathered;
 
   ModRepoEntry get _entry => _catalogMod.entry;
+
+  /// Opens [url] in the built-in browser panel on behalf of this mod.
+  void _loadLink(String url) => widget.openLink(url, _entry);
 
   VersionCheckerInfo? get _remoteVersion =>
       widget.versionCheckComparison?.remoteVersionCheck?.remoteVersion;
@@ -233,7 +237,7 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
                           candidate,
                           modName: mod.name,
                           sourceHint: DownloadSourceHint.fromModRepoEntry(mod),
-                          linkLoader: widget.linkLoader,
+                          linkLoader: _loadLink,
                         ),
                   ),
                 MenuItem(
@@ -268,7 +272,7 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
                   MenuItem(
                     label: 'Open in the built-in browser',
                     leading: const Icon(Icons.web, size: 16),
-                    onSelected: () => widget.linkLoader(websiteUrl),
+                    onSelected: () => _loadLink(websiteUrl),
                   ),
                 const MenuDivider(),
               ],
@@ -530,7 +534,7 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
                             installedMod: _catalogMod.installedMod,
                             versionCheckComparison:
                             widget.versionCheckComparison,
-                            linkLoader: widget.linkLoader,
+                            linkLoader: _loadLink,
                             llmMainMod: _catalogMod.llmMod,
                             isUpdateMuted: isUpdateMuted,
                           ),
@@ -665,7 +669,7 @@ class _CatalogModCardState extends ConsumerState<CatalogModCard> {
       context,
       mod: _catalogMod,
       mods: ref.read(catalogPageControllerProvider).displayedMods,
-      linkLoader: widget.linkLoader,
+      openLink: widget.openLink,
       canUseEmbeddedBrowser: widget.canUseEmbeddedBrowser,
     );
   }

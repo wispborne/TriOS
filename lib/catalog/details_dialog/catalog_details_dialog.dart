@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:trios/catalog/catalog_download_resolver.dart';
+import 'package:trios/catalog/catalog_link_opener.dart';
 import 'package:trios/catalog/catalog_links.dart';
 import 'package:trios/catalog/details_dialog/addons_tab.dart';
 import 'package:trios/catalog/details_dialog/compatibility_panel.dart';
@@ -30,11 +31,14 @@ bool _isFullScreen = false;
 ///
 /// Previous / Next step through [mods], the grid's current list. The dialog
 /// keeps its own copy, so the grid changing behind it doesn't move it.
+///
+/// The dialog covers the Catalog page's built-in browser panel, so it closes
+/// when [openLink] shows a page there.
 void showCatalogDetailsDialog(
   BuildContext context, {
   required CatalogMod mod,
   required List<CatalogMod> mods,
-  required void Function(String url) linkLoader,
+  required CatalogLinkOpener openLink,
   bool canUseEmbeddedBrowser = true,
 }) {
   final items = List<CatalogMod>.of(mods);
@@ -50,7 +54,7 @@ void showCatalogDetailsDialog(
     builder: (_) => CatalogDetailsDialog(
       mods: items,
       startIndex: startIndex,
-      linkLoader: linkLoader,
+      openLink: openLink,
       canUseEmbeddedBrowser: canUseEmbeddedBrowser,
     ),
   );
@@ -70,14 +74,14 @@ class CatalogDetailsDialog extends StatefulWidget {
   /// The grid's mods, in order. Must not be empty.
   final List<CatalogMod> mods;
   final int startIndex;
-  final void Function(String url) linkLoader;
+  final CatalogLinkOpener openLink;
   final bool canUseEmbeddedBrowser;
 
   const CatalogDetailsDialog({
     super.key,
     required this.mods,
     required this.startIndex,
-    required this.linkLoader,
+    required this.openLink,
     this.canUseEmbeddedBrowser = true,
   });
 
@@ -112,7 +116,7 @@ class _CatalogDetailsDialogState extends State<CatalogDetailsDialog> {
           itemBuilder: (context, gridMod, pagerControls) => _DetailsBody(
             gridMod: gridMod,
             pagerControls: pagerControls,
-            linkLoader: widget.linkLoader,
+            openLink: widget.openLink,
             canUseEmbeddedBrowser: widget.canUseEmbeddedBrowser,
             isFullScreen: _isFullScreen,
             onToggleFullScreen: () =>
@@ -142,7 +146,7 @@ class _DetailsBody extends ConsumerStatefulWidget {
   /// The grid mod the pager is on.
   final CatalogMod gridMod;
   final Widget pagerControls;
-  final void Function(String url) linkLoader;
+  final CatalogLinkOpener openLink;
   final bool canUseEmbeddedBrowser;
   final bool isFullScreen;
   final VoidCallback onToggleFullScreen;
@@ -150,7 +154,7 @@ class _DetailsBody extends ConsumerStatefulWidget {
   const _DetailsBody({
     required this.gridMod,
     required this.pagerControls,
-    required this.linkLoader,
+    required this.openLink,
     required this.canUseEmbeddedBrowser,
     required this.isFullScreen,
     required this.onToggleFullScreen,
@@ -191,6 +195,15 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
       _tab = null;
     });
     _hoveredUrl.value = null;
+  }
+
+  /// Opens [url] in the built-in browser panel on behalf of the shown mod.
+  /// The dialog covers the panel, so it closes when the page opens there.
+  void _loadLink(String url) {
+    final openedInPanel = widget.openLink(url, _shown.entry);
+    if (!openedInPanel || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && route.isCurrent) Navigator.of(context).pop();
   }
 
   @override
@@ -255,7 +268,7 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
             catalogName: modName,
             forumThreadId: forumThreadId,
           ),
-          linkLoader: widget.linkLoader,
+          linkLoader: _loadLink,
         );
 
     void onPostLinkTap(String url) => openPostLink(
@@ -265,7 +278,7 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
       modName: mod.title,
       forumThreadId: forumThreadId,
       downloadGroups: downloadGroups,
-      linkLoader: widget.linkLoader,
+      linkLoader: _loadLink,
     );
 
     // Tabs, leaving out any with nothing to show.
@@ -320,7 +333,7 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
       GetItPanel(
         mod: mod,
         postCandidates: ownGroup?.candidates ?? const [],
-        linkLoader: widget.linkLoader,
+        linkLoader: _loadLink,
       ),
       if (LinksPanel.hasContent(mod)) LinksPanel(mod: mod),
       DetailsPanel(
@@ -360,7 +373,7 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
           onBack: _history.isEmpty ? null : _goBack,
           pagerControls: widget.pagerControls,
           onOpenInEmbeddedBrowser: widget.canUseEmbeddedBrowser && hasWebsite
-              ? () => widget.linkLoader(websiteUrl)
+              ? () => _loadLink(websiteUrl)
               : null,
           onOpenInSystemBrowser: hasWebsite
               ? () => websiteUrl.openAsUriInBrowser()
@@ -390,7 +403,7 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
                     sameNameMods: sameNameMods,
                     allMods: allMods,
                     onOpenMod: _openMod,
-                    linkLoader: widget.linkLoader,
+                    linkLoader: _loadLink,
                   ),
                 Expanded(
                   child: Row(

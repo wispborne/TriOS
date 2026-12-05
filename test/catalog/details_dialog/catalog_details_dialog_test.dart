@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trios/catalog/catalog_download_resolver.dart';
+import 'package:trios/catalog/catalog_link_opener.dart';
 import 'package:trios/catalog/catalog_links.dart';
 import 'package:trios/catalog/details_dialog/catalog_details_dialog.dart';
 import 'package:trios/catalog/details_dialog/details_header.dart';
@@ -73,6 +74,24 @@ CatalogMod _mod(
   extras: extras,
 );
 
+/// Records the links the dialog asks the Catalog page to open in its built-in
+/// browser panel.
+class _RecordingLinkOpener {
+  _RecordingLinkOpener({required this.opensInPanel});
+
+  /// What the page answers: true when its built-in browser panel shows the
+  /// page, false when the link went to the web browser instead.
+  final bool opensInPanel;
+  final List<String> urls = [];
+  final List<String> modNames = [];
+
+  bool call(String url, ModRepoEntry mod) {
+    urls.add(url);
+    modNames.add(mod.name);
+    return opensInPanel;
+  }
+}
+
 /// Shows a button that opens the dialog on [grid]'s first mod, with every mod
 /// in [allMods] in the catalog.
 Future<_RecordingDownloadManager> _pumpDialog(
@@ -80,6 +99,7 @@ Future<_RecordingDownloadManager> _pumpDialog(
   required List<CatalogMod> grid,
   List<CatalogMod>? allMods,
   bool aiEnabled = true,
+  CatalogLinkOpener? openLink,
 }) async {
   tester.view.physicalSize = const Size(1600, 1000);
   tester.view.devicePixelRatio = 1;
@@ -105,7 +125,7 @@ Future<_RecordingDownloadManager> _pumpDialog(
                 context,
                 mod: grid.first,
                 mods: grid,
-                linkLoader: (_) {},
+                openLink: openLink ?? ((_, _) => true),
               ),
               child: const Text('open'),
             ),
@@ -121,6 +141,29 @@ Future<_RecordingDownloadManager> _pumpDialog(
 
 Finder _headerTitle(String name) =>
     find.descendant(of: find.byType(DetailsHeader), matching: find.text(name));
+
+/// The header's "Open in the built-in browser" button.
+Finder get _builtInBrowserButton => find.descendant(
+  of: find.byType(DetailsHeader),
+  matching: find.widgetWithIcon(IconButton, Icons.web),
+);
+
+/// A mod whose only link is its NexusMods page, so it has no forum thread to
+/// look up and its download button opens that page.
+CatalogMod _nexusMod(
+  String name,
+  int nexusId, {
+  List<String> categories = const [],
+}) => _mod(
+  name,
+  // A different author for each, so a mod isn't listed under
+  // "More by" as well as "Similar mods".
+  authors: ['Author of $name'],
+  categories: categories,
+  urls: {
+    ModUrlType.NexusMods: 'https://www.nexusmods.com/starsector/mods/$nexusId',
+  },
+);
 
 void main() {
   setUpAll(() {
@@ -325,5 +368,99 @@ void main() {
     expect(find.text('Updates'), findsNothing); // the only tab, so no bar
     expect(find.text('Release history'), findsNothing);
     expect(find.text('1.0'), findsOneWidget);
+  });
+
+  group('a link that opens in the built-in browser', () {
+    // The details dialog covers the Catalog page, built-in browser panel
+    // included, so the dialog has to close for the page to be seen.
+
+    testWidgets('closes the dialog when the panel shows the page', (
+      tester,
+    ) async {
+      final mod = _nexusMod('Nexus Mod', 1);
+      final opener = _RecordingLinkOpener(opensInPanel: true);
+
+      await _pumpDialog(tester, grid: [mod], openLink: opener.call);
+      await tester.tap(_builtInBrowserButton);
+      await tester.pumpAndSettle();
+
+      expect(opener.urls, ['https://www.nexusmods.com/starsector/mods/1']);
+      expect(find.byType(CatalogDetailsDialog), findsNothing);
+    });
+
+    testWidgets("Get on a mod that's only on a website closes the dialog", (
+      tester,
+    ) async {
+      final mod = _nexusMod('Nexus Mod', 1);
+      final opener = _RecordingLinkOpener(opensInPanel: true);
+
+      await _pumpDialog(tester, grid: [mod], openLink: opener.call);
+      await tester.tap(find.text('Get'));
+      await tester.pumpAndSettle();
+
+      expect(opener.urls, ['https://www.nexusmods.com/starsector/mods/1']);
+      expect(opener.modNames, ['Nexus Mod']);
+      expect(find.byType(CatalogDetailsDialog), findsNothing);
+    });
+
+    testWidgets(
+      'leaves the dialog open when the link went to the web browser',
+      (tester) async {
+        final mod = _nexusMod('Nexus Mod', 1);
+        final opener = _RecordingLinkOpener(opensInPanel: false);
+
+        await _pumpDialog(tester, grid: [mod], openLink: opener.call);
+        await tester.tap(find.text('Get'));
+        await tester.pumpAndSettle();
+
+        expect(opener.urls, ['https://www.nexusmods.com/starsector/mods/1']);
+        expect(find.byType(CatalogDetailsDialog), findsOneWidget);
+        expect(_headerTitle('Nexus Mod'), findsOneWidget);
+      },
+    );
+
+    testWidgets('names the mod shown after Next, not the one first opened', (
+      tester,
+    ) async {
+      final a = _nexusMod('Mod A', 1);
+      final b = _nexusMod('Mod B', 2);
+      final opener = _RecordingLinkOpener(opensInPanel: true);
+
+      await _pumpDialog(tester, grid: [a, b], openLink: opener.call);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_right));
+      await tester.pumpAndSettle();
+      expect(_headerTitle('Mod B'), findsOneWidget);
+
+      await tester.tap(_builtInBrowserButton);
+      await tester.pumpAndSettle();
+
+      expect(opener.urls, ['https://www.nexusmods.com/starsector/mods/2']);
+      expect(opener.modNames, ['Mod B']);
+    });
+
+    testWidgets('names a related mod that was followed from the dialog', (
+      tester,
+    ) async {
+      final a = _nexusMod('Mod A', 1, categories: ['Ships']);
+      // Not in the grid, but in the catalog, and similar to Mod A.
+      final d = _nexusMod('Mod D', 4, categories: ['Ships']);
+      final opener = _RecordingLinkOpener(opensInPanel: true);
+
+      await _pumpDialog(
+        tester,
+        grid: [a],
+        allMods: [a, d],
+        openLink: opener.call,
+      );
+      await tester.tap(find.text('Mod D'));
+      await tester.pumpAndSettle();
+      expect(_headerTitle('Mod D'), findsOneWidget);
+
+      await tester.tap(_builtInBrowserButton);
+      await tester.pumpAndSettle();
+
+      expect(opener.urls, ['https://www.nexusmods.com/starsector/mods/4']);
+      expect(opener.modNames, ['Mod D']);
+    });
   });
 }

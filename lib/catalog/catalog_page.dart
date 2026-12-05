@@ -10,6 +10,7 @@ import 'package:trios/catalog/models/catalog_mod.dart';
 import 'package:trios/catalog/models/mod_repo_entry.dart';
 import 'package:trios/catalog/side_rail/side_rail.dart';
 import 'package:trios/catalog/side_rail/side_rail_panel.dart';
+import 'package:trios/catalog/widgets/browser_startup_cover.dart';
 import 'package:trios/catalog/widgets/catalog_filters_panel.dart';
 import 'package:trios/catalog/widgets/catalog_search_help.dart';
 import 'package:trios/trios/app_state.dart';
@@ -170,13 +171,16 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
   /// (it's off by default), this loads it for the session and shows the page
   /// once it's ready. Falls back to the system browser only when the built-in
   /// browser genuinely can't run here (Linux, no WebView2, or a load error).
-  void _openInEmbeddedBrowser(String url) {
+  ///
+  /// Returns true when the panel shows the page, false when it went to the
+  /// system browser.
+  bool _openInEmbeddedBrowser(String url) {
     switch (_webViewStatus) {
       case WebViewStatus.linuxNotSupported:
       case WebViewStatus.webview2Required:
       case WebViewStatus.unknownError:
         url.openAsUriInBrowser();
-        return;
+        return false;
       case WebViewStatus.loading:
       case WebViewStatus.optInRequired:
       case WebViewStatus.loaded:
@@ -198,11 +202,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
       if (_webViewStatus == WebViewStatus.optInRequired) {
         _loadWebViewOnce();
       }
-      return;
+      return true;
     }
 
     webViewController?.loadUrl(urlRequest: URLRequest(url: WebUri(url)));
     setState(() {});
+    return true;
   }
 
   @override
@@ -347,8 +352,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                     ),
                                     onPressed: isBestMatch
                                         ? null
-                                        : catalogController
-                                              .toggleSortDirection,
+                                        : catalogController.toggleSortDirection,
                                   ),
                                 ),
                               Expanded(
@@ -443,9 +447,11 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                             canUseEmbeddedBrowser:
                                                 currentPlatform !=
                                                 TargetPlatform.linux,
-                                            linkLoader: (url) {
-                                              _browserMod = gathered.entry;
-                                              _openInEmbeddedBrowser(url);
+                                            openLink: (url, mod) {
+                                              _browserMod = mod;
+                                              return _openInEmbeddedBrowser(
+                                                url,
+                                              );
                                             },
                                             isSelected:
                                                 currentUrl != null &&
@@ -716,8 +722,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                               icon: const Icon(Icons.dark_mode),
                                             )
                                           : MovingTooltipWidget.text(
-                                              message:
-                                                  "Forum Dark Theme Instructions",
+                                              message: "Forum Dark Theme Instructions",
                                               child: IconButton(
                                                 onPressed: onPressedDarkTheme,
                                                 icon: const Icon(
@@ -737,11 +742,8 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                       Expanded(
                         child: IgnoreDropMouseRegion(
                           child: switch (_webViewStatus) {
-                            WebViewStatus.loading => Center(
-                              child: const Text(
-                                "Checking for webview support...",
-                              ),
-                            ),
+                            WebViewStatus.loading =>
+                              const BrowserLoadingIndicator(),
                             WebViewStatus.optInRequired => Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(32.0),
@@ -856,110 +858,126 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                               (currentPlatform == TargetPlatform.windows &&
                                       ref.watch(webViewEnvironment).value ==
                                           null)
-                                  ? const Center(
-                                      child: CircularProgressIndicator(),
-                                    )
-                                  : InAppWebView(
-                                      key: webViewKey,
-                                      webViewEnvironment: ref
-                                          .watch(webViewEnvironment)
-                                          .value,
-                                      shouldOverrideUrlLoading:
-                                          (controller, navigationAction) async {
-                                            if (navigationAction.request.url !=
-                                                null) {
-                                              final finalUrlAndHeaders =
-                                                  await DownloadManager.fetchFinalUrlAndHeaders(
-                                                    navigationAction.request.url
-                                                        .toString(),
-                                                    httpClient,
-                                                  );
-                                              final url =
-                                                  finalUrlAndHeaders.url;
+                                  ? const BrowserLoadingIndicator()
+                                  : BrowserStartupCover(
+                                      builder: (onShowingPage) => InAppWebView(
+                                        key: webViewKey,
+                                        webViewEnvironment: ref
+                                            .watch(webViewEnvironment)
+                                            .value,
+                                        shouldOverrideUrlLoading: (controller, navigationAction) async {
+                                          if (navigationAction.request.url !=
+                                              null) {
+                                            final finalUrlAndHeaders =
+                                                await DownloadManager.fetchFinalUrlAndHeaders(
+                                                  navigationAction.request.url
+                                                      .toString(),
+                                                  httpClient,
+                                                );
+                                            final url = finalUrlAndHeaders.url;
 
-                                              final isDownloadFile =
-                                                  await DownloadManager.isDownloadableFile(
+                                            final isDownloadFile =
+                                                await DownloadManager.isDownloadableFile(
+                                                  url.toString(),
+                                                  finalUrlAndHeaders.headersMap,
+                                                  httpClient,
+                                                );
+
+                                            if (isDownloadFile) {
+                                              final displayName =
+                                                  _isOnBrowserModPage()
+                                                  ? _browserMod!.name
+                                                  : await ref
+                                                        .read(
+                                                          downloadManagerInstance,
+                                                        )
+                                                        .fetchFileNameFromUrl(
+                                                          url.toString(),
+                                                          finalUrlAndHeaders
+                                                              .headersMap,
+                                                        );
+                                              ref
+                                                  .read(
+                                                    downloadManager.notifier,
+                                                  )
+                                                  .downloadAndInstallMod(
+                                                    displayName,
                                                     url.toString(),
-                                                    finalUrlAndHeaders
-                                                        .headersMap,
-                                                    httpClient,
+                                                    activateVariantOnComplete:
+                                                        false,
+                                                    // A raw download from the
+                                                    // built-in browser has no
+                                                    // known catalog entry.
+                                                    sourceHint: null,
                                                   );
 
-                                              if (isDownloadFile) {
-                                                final displayName =
-                                                    _isOnBrowserModPage()
-                                                    ? _browserMod!.name
-                                                    : await ref
-                                                          .read(
-                                                            downloadManagerInstance,
-                                                          )
-                                                          .fetchFileNameFromUrl(
-                                                            url.toString(),
-                                                            finalUrlAndHeaders
-                                                                .headersMap,
-                                                          );
-                                                ref
-                                                    .read(
-                                                      downloadManager.notifier,
-                                                    )
-                                                    .downloadAndInstallMod(
-                                                      displayName,
-                                                      url.toString(),
-                                                      activateVariantOnComplete:
-                                                          false,
-                                                      // A raw download from the
-                                                      // built-in browser has no
-                                                      // known catalog entry.
-                                                      sourceHint: null,
-                                                    );
-
-                                                return NavigationActionPolicy
-                                                    .CANCEL;
-                                              }
+                                              return NavigationActionPolicy
+                                                  .CANCEL;
                                             }
+                                          }
 
-                                            return NavigationActionPolicy.ALLOW;
-                                          },
-                                      onDownloadStartRequest:
-                                          (controller, url) {},
-                                      initialUrlRequest: URLRequest(
-                                        url: WebUri(Constants.forumModIndexUrl),
-                                      ),
-                                      initialSettings: webSettings,
-                                      onWebViewCreated: (controller) {
-                                        webViewController = controller;
-                                        // A page was requested before the
-                                        // webview was ready; open it now.
-                                        final pending = _pendingEmbeddedUrl;
-                                        if (pending != null) {
-                                          _pendingEmbeddedUrl = null;
-                                          controller.loadUrl(
-                                            urlRequest: URLRequest(
-                                              url: WebUri(pending),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                      onProgressChanged:
-                                          (controller, progress) {
-                                            setState(() {
+                                          return NavigationActionPolicy.ALLOW;
+                                        },
+                                        onDownloadStartRequest: (
+                                          controller,
+                                          url,
+                                        ) {},
+                                        initialUrlRequest: URLRequest(
+                                          url: WebUri(
+                                            Constants.forumModIndexUrl,
+                                          ),
+                                        ),
+                                        initialSettings: webSettings,
+                                        onWebViewCreated: (controller) {
+                                          webViewController = controller;
+                                          // A page was requested before the
+                                          // webview was ready; open it now.
+                                          final pending = _pendingEmbeddedUrl;
+                                          if (pending != null) {
+                                            _pendingEmbeddedUrl = null;
+                                            controller.loadUrl(
+                                              urlRequest: URLRequest(
+                                                url: WebUri(pending),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        onProgressChanged:
+                                            (controller, progress) {
                                               if (progress == 100) {
-                                                webLoadingProgress = null;
-                                              } else {
-                                                webLoadingProgress =
-                                                    progress / 100;
+                                                onShowingPage();
                                               }
-                                            });
-                                          },
-                                      onLoadStop: (controller, url) =>
-                                          _onBrowserPageChanged(url),
-                                      // Back, Forward and pages that end in
-                                      // an error don't always report a
-                                      // finished load. Each one does change
-                                      // the history.
-                                      onUpdateVisitedHistory:
-                                          (controller, url, isReload) =>
-                                              _onBrowserPageChanged(url),
+                                              setState(() {
+                                                if (progress == 100) {
+                                                  webLoadingProgress = null;
+                                                } else {
+                                                  webLoadingProgress =
+                                                      progress / 100;
+                                                }
+                                              });
+                                            },
+                                        onLoadStop: (controller, url) {
+                                          onShowingPage();
+                                          _onBrowserPageChanged(url);
+                                        },
+                                        // An error page counts as a page.
+                                        onReceivedError:
+                                            (controller, request, error) {
+                                              if (request.isForMainFrame ??
+                                                  true) {
+                                                onShowingPage();
+                                              }
+                                            },
+                                        // Back, Forward and pages that end in
+                                        // an error don't always report a
+                                        // finished load. Each one does change
+                                        // the history.
+                                        onUpdateVisitedHistory:
+                                            (controller, url, isReload) {
+                                              onShowingPage();
+                                              _onBrowserPageChanged(url);
+                                            },
+                                      ),
                                     ),
 
                             // Webview not supported
@@ -975,8 +993,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                   "WebView2 is required but not installed.",
                                 ),
                                 Linkify(
-                                  text:
-                                      "Please install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/",
+                                  text: "Please install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/",
                                   onOpen: (link) => OpenFilex.open(link.url),
                                 ),
                                 Text("and then restart ${context.appName}."),
@@ -991,8 +1008,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                 ),
                                 const SizedBox(height: 16),
                                 Linkify(
-                                  text:
-                                      "Use a standalone browser to find mods (maybe at https://starmodder.pages.dev ?) instead.",
+                                  text: "Use a standalone browser to find mods (maybe at https://starmodder.pages.dev ?) instead.",
                                   onOpen: (link) => OpenFilex.open(link.url),
                                 ),
                               ],
@@ -1006,8 +1022,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage>
                                 ),
                                 const SizedBox(height: 16),
                                 Linkify(
-                                  text:
-                                      "Use a standalone browser to find mods (maybe at https://starmodder.pages.dev ?) instead.",
+                                  text: "Use a standalone browser to find mods (maybe at https://starmodder.pages.dev ?) instead.",
                                   onOpen: (link) => OpenFilex.open(link.url),
                                 ),
                               ],

@@ -515,6 +515,142 @@ void main() {
         'Vanilla',
       ], reason: "a skin has no row of its own, so it borrows the base hull's");
     });
+
+    group('which mod a skin belongs to', () {
+      /// Vanilla's Afflictor and its pirate skin.
+      ShipsCachePayload vanillaAfflictor() => _payload(
+        sourceKey: kVanillaSourceKey,
+        rows: [
+          {'id': 'afflictor', 'name': 'Afflictor', 'hitpoints': 2500},
+        ],
+        shipFiles: {
+          'afflictor.ship': {
+            'hullId': 'afflictor',
+            'spriteName': 'graphics/ships/afflictor/afflictor.png',
+          },
+        },
+        skinFiles: {
+          'afflictor_d_pirates.skin': {
+            'baseHullId': 'afflictor',
+            'skinHullId': 'afflictor_d_pirates',
+            'hullName': 'Afflictor (P)',
+            'ordnancePoints': 40,
+            'spriteName': 'graphics/ships/afflictor/afflictor_d_pirates.png',
+          },
+        },
+      );
+
+      test('a vanilla skin stays vanilla when a mod only changes its sprite '
+          '(PMMMVE and the Afflictor (P))', () async {
+        final pmmmve = _variant('PMMMVE');
+
+        final ships = await _build(
+          payloads: [
+            vanillaAfflictor(),
+            // PMMMVE's copy of the file only swaps the picture.
+            _payload(
+              sourceKey: pmmmve.smolId,
+              skinFiles: {
+                'afflictor_d_pirates.skin': {
+                  'baseHullId': 'afflictor',
+                  'skinHullId': 'afflictor_d_pirates',
+                  'spriteName': 'graphics/ships/phase/pmm_afflictor_p.png',
+                },
+              },
+            ),
+          ],
+          mods: [_mod(pmmmve)],
+        );
+
+        final skin = _byId(ships, 'afflictor_d_pirates')!;
+        expect(skin.modVariant, isNull, reason: 'vanilla supplies the skin');
+        expect(skin.name, 'Afflictor (P)');
+        expect(skin.ordnancePoints, 40, reason: "vanilla's values are kept");
+        expect(
+          skin.spriteName,
+          'graphics/ships/phase/pmm_afflictor_p.png',
+          reason: "the mod's picture is still the one used",
+        );
+        expect(skin.spriteModVariant?.modInfo.name, 'PMMMVE');
+
+        final sources = skin.modSources!;
+        expect(sources.statsWinner, 'Vanilla');
+        expect(sources.fileWinner, 'PMMMVE');
+      });
+
+      test('a vanilla skin stays vanilla when a mod replaces its base hull\'s '
+          'row', () async {
+        final rebalance = _variant('Rebalance');
+
+        final ships = await _build(
+          payloads: [
+            vanillaAfflictor(),
+            _payload(
+              sourceKey: rebalance.smolId,
+              rows: [
+                {'id': 'afflictor', 'name': 'Afflictor', 'hitpoints': 9000},
+              ],
+            ),
+          ],
+          mods: [_mod(rebalance)],
+        );
+
+        expect(
+          _byId(ships, 'afflictor')!.modVariant?.modInfo.name,
+          'Rebalance',
+        );
+        final skin = _byId(ships, 'afflictor_d_pirates')!;
+        expect(skin.hitpoints, 9000, reason: "the base hull's stats are used");
+        expect(skin.modVariant, isNull, reason: 'vanilla supplies the skin');
+      });
+
+      test('a mod\'s skin changed by a second mod still belongs to the first '
+          'mod in load order', () async {
+        final first = _variant('A-skins');
+        final second = _variant('Z-tweaks');
+
+        final ships = await _build(
+          payloads: [
+            _payload(
+              sourceKey: kVanillaSourceKey,
+              rows: [
+                {'id': 'lasher', 'name': 'Lasher'},
+              ],
+              shipFiles: {
+                'lasher.ship': {'hullId': 'lasher'},
+              },
+            ),
+            _payload(
+              sourceKey: first.smolId,
+              skinFiles: {
+                'lasher_red.skin': {
+                  'baseHullId': 'lasher',
+                  'skinHullId': 'lasher_red',
+                  'hullName': 'Red Lasher',
+                },
+              },
+            ),
+            _payload(
+              sourceKey: second.smolId,
+              skinFiles: {
+                'lasher_red.skin': {
+                  'baseHullId': 'lasher',
+                  'skinHullId': 'lasher_red',
+                  'spriteName': 'graphics/ships/lasher_red_tweaked.png',
+                },
+              },
+            ),
+          ],
+          mods: [_mod(second), _mod(first)],
+        );
+
+        final skin = _byId(ships, 'lasher_red')!;
+        expect(skin.modVariant?.modInfo.name, 'A-skins');
+        expect(skin.spriteModVariant?.modInfo.name, 'Z-tweaks');
+        expect(skin.modSources!.statsWinner, 'A-skins');
+        expect(skin.modSources!.fileWinner, 'Z-tweaks');
+      });
+    });
   });
 
   group('crew salary and parts per d-mod', () {

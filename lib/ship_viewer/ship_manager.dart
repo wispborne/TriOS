@@ -361,6 +361,9 @@ List<Ship> _resolveSkins(
         continue;
       }
 
+      // A mod that only changes some values of another source's skin doesn't
+      // take the skin over, the same as a mod that only edits a .ship file.
+      final owner = entry.value.owningSource;
       final Ship ship;
       try {
         ship =
@@ -370,8 +373,12 @@ List<Ship> _resolveSkins(
                 resolver.resolve(skin.spriteName),
                 entry.value.winningSource?.variant,
               )
+              // Null is the game core, which owns the skin even when a mod
+              // has replaced the base hull's row.
+              ..modVariant = owner?.variant
               ..modSources = buildItemModSources(
-                rowContributors: const [],
+                // A skin has no row of its own; this names who it belongs to.
+                rowContributors: [?owner],
                 sideFileContributors: entry.value.contributors,
                 sideFileChangedKeys: entry.value.topLevelKeysBySource(),
                 areaNames: _shipAreaNames,
@@ -888,11 +895,13 @@ Future<_ShipScanResult> _scanShipsFolder(
 }
 
 /// Resolve a [ShipSkin] against its [baseHull] to produce a complete [Ship].
+///
+/// The caller sets [Ship.modVariant].
 Ship _resolveSkin(
   ShipSkin skin,
   Ship baseHull,
   String? spriteFile,
-  ModVariant? modVariant,
+  ModVariant? spriteModVariant,
 ) {
   // Built-in mods: remove then add. A hullmod is on the hull or it isn't, so a
   // skin repeating one the base hull already has shouldn't list it twice.
@@ -1084,8 +1093,7 @@ Ship _resolveSkin(
       builtInWings: skin.builtInWings ?? baseHull.builtInWings,
       moduleAnchor: baseHull.moduleAnchor,
     )
-    ..modVariant = modVariant ?? baseHull.modVariant
-    ..spriteModVariant = modVariant ?? baseHull.spriteModVariant;
+    ..spriteModVariant = spriteModVariant ?? baseHull.spriteModVariant;
 }
 
 /// Resolves fleet points from skin overrides.

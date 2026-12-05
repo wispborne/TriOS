@@ -6,6 +6,8 @@ import 'package:trios/widgets/moving_tooltip.dart';
 ///
 /// Shows a plain "Mod: X" line when one mod supplies everything. When mods
 /// overlap, splits into "Stats" and "[fileLabel]" lines with hover breakdowns.
+/// A ship skin has no stats row, so its first line names who the skin belongs
+/// to instead.
 Widget mergeModSourcesView(
   ItemModSources? modSources,
   ThemeData theme, {
@@ -20,21 +22,20 @@ Widget mergeModSourcesView(
       .toList();
   final fileWinner = sources.fileWinner;
   final winnersDiffer =
-      sources.hasStatsRow &&
-      fileWinner != null &&
-      fileWinner != sources.statsWinner;
+      fileWinner != null && fileWinner != sources.statsWinner;
   final isRich =
       sources.statsIgnored.isNotEmpty ||
       otherFileMods.isNotEmpty ||
       winnersDiffer;
 
-  if (!isRich) {
-    final name = sources.hasStatsRow
-        ? sources.statsWinner
-        : (fileWinner ?? fallbackName);
-    // Match the old line: no "Mod:" prefix for the game core.
-    return _line(theme, name == kVanillaSourceName ? null : 'Mod', name);
-  }
+  // Match the old line: no "Mod:" prefix for the game core.
+  Widget ownerLine() => _line(
+    theme,
+    sources.statsWinner == kVanillaSourceName ? null : 'Mod',
+    sources.statsWinner,
+  );
+
+  if (!isRich) return ownerLine();
 
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +50,10 @@ Widget mergeModSourcesView(
               ? null
               : '(+${sources.statsIgnored.length} ignored)',
           tooltip: sources.statsIgnored.isEmpty ? null : _statsTooltip(sources),
-        ),
+        )
+      else
+        // A skin has no stats row, so this line names who the skin belongs to.
+        ownerLine(),
       if (fileWinner != null)
         _line(
           theme,

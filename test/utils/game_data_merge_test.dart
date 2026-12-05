@@ -211,6 +211,32 @@ void main() {
       expect(result.winningSource?.name, 'Z-mod');
     });
 
+    test('the game core owns a file that mods only change', () {
+      final result = _deep([
+        (source: _mod('A-mod'), json: {'spriteName': 'a.png'}),
+        (source: _mod('Z-mod'), json: {'spriteName': 'z.png'}),
+        (source: _vanilla, json: {'spriteName': 'v.png', 'hullName': 'V'}),
+      ]);
+
+      expect(result.winningSource?.name, 'Z-mod');
+      expect(result.owningSource?.isVanilla, isTrue);
+    });
+
+    test('with no game core copy, the first mod in load order owns it', () {
+      final result = _deep([
+        (source: _mod('A-mod'), json: {'spriteName': 'a.png'}),
+        (source: _mod('Z-mod'), json: {'spriteName': 'z.png'}),
+      ]);
+
+      // The same mod that would own a spreadsheet row with this id.
+      expect(result.owningSource?.name, 'A-mod');
+      expect(result.winningSource?.name, 'Z-mod');
+    });
+
+    test('an empty merge has no owner', () {
+      expect(_deep(const []).owningSource, isNull);
+    });
+
     test('a partial file keeps the fields it does not mention', () {
       final result = _deep([
         (

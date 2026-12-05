@@ -200,6 +200,13 @@ class DeepMergeResult {
   MergeSource? get winningSource =>
       contributors.isEmpty ? null : contributors.last;
 
+  /// The source the file belongs to: the game core when it has a copy,
+  /// otherwise the first mod in load order. A mod that only changes some of
+  /// the file's values doesn't take it over. The first in load order is the
+  /// same rule that decides who owns a spreadsheet row.
+  MergeSource? get owningSource =>
+      contributors.isEmpty ? null : contributors.first;
+
   /// Top-level keys each source changed (set a scalar or added list entries).
   /// Used for the mod-attribution display.
   Map<String, Set<String>> topLevelKeysBySource() {
@@ -573,7 +580,8 @@ class ItemModSources {
   /// False for ship skins, which have no spreadsheet row of their own.
   final bool hasStatsRow;
 
-  /// The source whose spreadsheet row the game uses.
+  /// The source whose spreadsheet row the game uses. For a ship skin, which
+  /// has no row, the source the skin belongs to.
   final String statsWinner;
 
   /// Other sources with a row for this id (overridden, no effect).

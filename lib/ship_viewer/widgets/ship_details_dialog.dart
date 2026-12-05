@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:trios/ship_viewer/models/ship.dart';
+import 'package:trios/ship_viewer/models/ship_logistics.dart';
 import 'package:trios/ship_viewer/ships_page_controller.dart';
 import 'package:trios/ship_viewer/widgets/ship_blueprint_view.dart';
 import 'package:trios/ship_viewer/widgets/ship_codex_card.dart';
@@ -341,6 +342,16 @@ Widget _buildShipInfoPane(
                   _chip('PPT (s)', _fmtNum(s.peakCrSec)),
                   _chip('CR Loss/Sec', _fmtNum(s.crLossPerSec)),
                   _chip('Supplies/Mo', _fmtNum(s.suppliesMo)),
+                  _logisticsChip(
+                    'Crew Salary/Mo',
+                    s.crewSalary,
+                    (v) => v.asCredits(),
+                  ),
+                  _logisticsChip(
+                    'Parts/D-mod',
+                    s.partsPerDmod,
+                    (v) => v.toString(),
+                  ),
                   _chip('DP', _fmtNum(s.deploymentPoints)),
                 ],
               ),
@@ -399,6 +410,19 @@ Widget _kv(String? k, String? v, ThemeData theme) {
         ],
       ),
     ),
+  );
+}
+
+/// A crew salary or parts chip. Hovering it says where the value comes from,
+/// or how the game calculates it when the data leaves it blank.
+Widget _logisticsChip(
+  String label,
+  ShipLogisticsValue? value,
+  String Function(int) format,
+) {
+  return MovingTooltipWidget.text(
+    message: value?.description,
+    child: _chip(label, value == null ? '-' : format(value.value)),
   );
 }
 

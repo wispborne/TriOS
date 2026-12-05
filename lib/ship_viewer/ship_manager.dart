@@ -968,6 +968,15 @@ Ship _resolveSkin(
     baseValue = baseValue * skin.baseValueMult!;
   }
 
+  // Crew salary: the game calculates it again only when the skin changes
+  // supplies/month or the salary mult. Otherwise the base hull's salary
+  // stays, including one the base hull's row sets.
+  final skinChangesSalaryInputs =
+      skin.suppliesPerMonth != null || skin.salMult != null;
+  final salaryFromData =
+      skin.salary ??
+      (skinChangesSalaryInputs ? null : baseHull.salaryFromData);
+
   // Engine slots: remove by index, then apply per-slot overrides
   var engineSlots = baseHull.engineSlots != null
       ? List<dynamic>.from(baseHull.engineSlots!)
@@ -1043,7 +1052,12 @@ Ship _resolveSkin(
       peakCrSec: baseHull.peakCrSec,
       crLossPerSec: baseHull.crLossPerSec,
       suppliesRec: skin.suppliesToRecover?.toDouble() ?? baseHull.suppliesRec,
-      suppliesMo: baseHull.suppliesMo,
+      suppliesMo: skin.suppliesPerMonth ?? baseHull.suppliesMo,
+      salaryFromData: salaryFromData,
+      salMult: skin.salMult ?? baseHull.salMult,
+      // A blank value is calculated again from the skin's own base value.
+      partsPerDmodFromData:
+          skin.partsPerDmod ?? baseHull.partsPerDmodFromData,
       hints: hints,
       tags: tags,
       rarity: baseHull.rarity,

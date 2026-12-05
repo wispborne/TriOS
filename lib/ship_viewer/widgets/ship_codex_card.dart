@@ -247,13 +247,25 @@ class ShipCodexCard {
                       //     '${tooltipFmt(ship.minCrew)} / ${tooltipFmt(ship.min)}',
                       //     color: crewColor,
                       //   ),
-                      tooltipGap,
-                      tooltipRow('Hull size', ship.hullSizeForDisplay()),
+                      if (ship.crewSalary case final salary?)
+                        tooltipRow(
+                          useAbbreviations
+                              ? 'Crew salary'
+                              : 'Crew salary / month',
+                          salary.value.asCredits(),
+                        ),
+                      if (ship.partsPerDmod case final parts?)
+                        tooltipRow(
+                          'Parts / d-mod repaired',
+                          parts.value.toString(),
+                        ),
                       if (ship.ordnancePoints != null)
                         tooltipRow(
                           'Ordnance points',
                           tooltipFmt(ship.ordnancePoints),
                         ),
+                      // tooltipGap,
+                      tooltipRow('Hull size', ship.hullSizeForDisplay()),
                     ]),
                   ),
                   // ── Column 2 ──

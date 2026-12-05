@@ -234,6 +234,7 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$crPercentPerDay,
     key: r'cr %/day',
     opt: true,
+    hook: SafeDoubleHook(),
   );
   static double? _$crToDeploy(Ship v) => v.crToDeploy;
   static const Field<Ship, double> _f$crToDeploy = Field(
@@ -241,6 +242,7 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$crToDeploy,
     key: r'cr to deploy',
     opt: true,
+    hook: SafeDoubleHook(),
   );
   static double? _$peakCrSec(Ship v) => v.peakCrSec;
   static const Field<Ship, double> _f$peakCrSec = Field(
@@ -248,6 +250,7 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$peakCrSec,
     key: r'peak cr sec',
     opt: true,
+    hook: SafeDoubleHook(),
   );
   static double? _$crLossPerSec(Ship v) => v.crLossPerSec;
   static const Field<Ship, double> _f$crLossPerSec = Field(
@@ -255,6 +258,7 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$crLossPerSec,
     key: r'cr loss/sec',
     opt: true,
+    hook: SafeDoubleHook(),
   );
   static double? _$suppliesRec(Ship v) => v.suppliesRec;
   static const Field<Ship, double> _f$suppliesRec = Field(
@@ -262,6 +266,7 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$suppliesRec,
     key: r'supplies/rec',
     opt: true,
+    hook: SafeDoubleHook(),
   );
   static double? _$suppliesMo(Ship v) => v.suppliesMo;
   static const Field<Ship, double> _f$suppliesMo = Field(
@@ -269,6 +274,31 @@ class ShipMapper extends ClassMapperBase<Ship> {
     _$suppliesMo,
     key: r'supplies/mo',
     opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$salaryFromData(Ship v) => v.salaryFromData;
+  static const Field<Ship, double> _f$salaryFromData = Field(
+    'salaryFromData',
+    _$salaryFromData,
+    key: r'salary',
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$salMult(Ship v) => v.salMult;
+  static const Field<Ship, double> _f$salMult = Field(
+    'salMult',
+    _$salMult,
+    key: r'salmult',
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$partsPerDmodFromData(Ship v) => v.partsPerDmodFromData;
+  static const Field<Ship, double> _f$partsPerDmodFromData = Field(
+    'partsPerDmodFromData',
+    _$partsPerDmodFromData,
+    key: r'parts/dmod',
+    opt: true,
+    hook: SafeDoubleHook(),
   );
   static List<String>? _$hints(Ship v) => v.hints;
   static const Field<Ship, List<String>> _f$hints = Field(
@@ -550,6 +580,20 @@ class ShipMapper extends ClassMapperBase<Ship> {
     key: r'hasstationslots',
     mode: FieldMode.member,
   );
+  static ShipLogisticsValue? _$crewSalary(Ship v) => v.crewSalary;
+  static const Field<Ship, ShipLogisticsValue> _f$crewSalary = Field(
+    'crewSalary',
+    _$crewSalary,
+    key: r'crewsalary',
+    mode: FieldMode.member,
+  );
+  static ShipLogisticsValue? _$partsPerDmod(Ship v) => v.partsPerDmod;
+  static const Field<Ship, ShipLogisticsValue> _f$partsPerDmod = Field(
+    'partsPerDmod',
+    _$partsPerDmod,
+    key: r'partsperdmod',
+    mode: FieldMode.member,
+  );
   static double? _$sensorProfile(Ship v) => v.sensorProfile;
   static const Field<Ship, double> _f$sensorProfile = Field(
     'sensorProfile',
@@ -606,6 +650,9 @@ class ShipMapper extends ClassMapperBase<Ship> {
     #crLossPerSec: _f$crLossPerSec,
     #suppliesRec: _f$suppliesRec,
     #suppliesMo: _f$suppliesMo,
+    #salaryFromData: _f$salaryFromData,
+    #salMult: _f$salMult,
+    #partsPerDmodFromData: _f$partsPerDmodFromData,
     #hints: _f$hints,
     #tags: _f$tags,
     #rarity: _f$rarity,
@@ -647,6 +694,8 @@ class ShipMapper extends ClassMapperBase<Ship> {
     #mountableWeaponSlotCount: _f$mountableWeaponSlotCount,
     #isStation: _f$isStation,
     #hasStationSlots: _f$hasStationSlots,
+    #crewSalary: _f$crewSalary,
+    #partsPerDmod: _f$partsPerDmod,
     #sensorProfile: _f$sensorProfile,
     #sensorStrength: _f$sensorStrength,
   };
@@ -692,6 +741,9 @@ class ShipMapper extends ClassMapperBase<Ship> {
       crLossPerSec: data.dec(_f$crLossPerSec),
       suppliesRec: data.dec(_f$suppliesRec),
       suppliesMo: data.dec(_f$suppliesMo),
+      salaryFromData: data.dec(_f$salaryFromData),
+      salMult: data.dec(_f$salMult),
+      partsPerDmodFromData: data.dec(_f$partsPerDmodFromData),
       hints: data.dec(_f$hints),
       tags: data.dec(_f$tags),
       rarity: data.dec(_f$rarity),
@@ -832,6 +884,9 @@ abstract class ShipCopyWith<$R, $In extends Ship, $Out>
     double? crLossPerSec,
     double? suppliesRec,
     double? suppliesMo,
+    double? salaryFromData,
+    double? salMult,
+    double? partsPerDmodFromData,
     List<String>? hints,
     List<String>? tags,
     String? rarity,
@@ -1016,6 +1071,9 @@ class _ShipCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, Ship, $Out>
     Object? crLossPerSec = $none,
     Object? suppliesRec = $none,
     Object? suppliesMo = $none,
+    Object? salaryFromData = $none,
+    Object? salMult = $none,
+    Object? partsPerDmodFromData = $none,
     Object? hints = $none,
     Object? tags = $none,
     Object? rarity = $none,
@@ -1087,6 +1145,10 @@ class _ShipCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, Ship, $Out>
       if (crLossPerSec != $none) #crLossPerSec: crLossPerSec,
       if (suppliesRec != $none) #suppliesRec: suppliesRec,
       if (suppliesMo != $none) #suppliesMo: suppliesMo,
+      if (salaryFromData != $none) #salaryFromData: salaryFromData,
+      if (salMult != $none) #salMult: salMult,
+      if (partsPerDmodFromData != $none)
+        #partsPerDmodFromData: partsPerDmodFromData,
       if (hints != $none) #hints: hints,
       if (tags != $none) #tags: tags,
       if (rarity != $none) #rarity: rarity,
@@ -1160,6 +1222,12 @@ class _ShipCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, Ship, $Out>
     crLossPerSec: data.get(#crLossPerSec, or: $value.crLossPerSec),
     suppliesRec: data.get(#suppliesRec, or: $value.suppliesRec),
     suppliesMo: data.get(#suppliesMo, or: $value.suppliesMo),
+    salaryFromData: data.get(#salaryFromData, or: $value.salaryFromData),
+    salMult: data.get(#salMult, or: $value.salMult),
+    partsPerDmodFromData: data.get(
+      #partsPerDmodFromData,
+      or: $value.partsPerDmodFromData,
+    ),
     hints: data.get(#hints, or: $value.hints),
     tags: data.get(#tags, or: $value.tags),
     rarity: data.get(#rarity, or: $value.rarity),

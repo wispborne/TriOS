@@ -11,6 +11,7 @@ import 'package:trios/mod_manager/homebrew_grid/wisp_grid_state.dart';
 import 'package:trios/mod_manager/homebrew_grid/wispgrid_group.dart';
 import 'package:trios/models/mod.dart';
 import 'package:trios/ship_viewer/models/ship.dart';
+import 'package:trios/ship_viewer/models/ship_logistics.dart';
 import 'package:trios/ship_viewer/ship_manager.dart';
 import 'package:trios/ship_viewer/ship_viewer_refresh.dart';
 import 'package:trios/ship_viewer/ships_page_controller.dart';
@@ -446,6 +447,42 @@ class _ShipsPageState extends ConsumerState<ShipsPage>
       );
     }
 
+    /// A crew salary or parts column. Hovering a value says where it comes
+    /// from, or how the game calculates it when the data leaves it blank.
+    WispGridColumn<Ship> logisticsCol(
+      String key,
+      String name,
+      ShipLogisticsValue? Function(Ship) getValue, {
+      bool asCredits = false,
+    }) {
+      String text(Ship ship) {
+        final value = getValue(ship)?.value;
+        if (value == null) return '-';
+        return asCredits ? value.asCredits() : value.toString();
+      }
+
+      return WispGridColumn<Ship>(
+        key: key,
+        isSortable: true,
+        name: name,
+        getSortValue: (ship) => getValue(ship)?.value,
+        itemCellBuilder: (item, _) {
+          final value = getValue(item);
+          return MovingTooltipWidget.text(
+            message: value?.description,
+            child: TextTriOS(
+              text(item),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          );
+        },
+        csvValue: (item) => getValue(item)?.value.toString() ?? '',
+        autoFitText: text,
+        defaultState: WispGridColumnState(position: position++, width: 100),
+      );
+    }
+
     return [
       WispGridColumn(
         key: 'modVariant',
@@ -658,6 +695,13 @@ class _ShipsPageState extends ConsumerState<ShipsPage>
         col('peakCrSec', 'PPT', (s) => s.peakCrSec),
         col('crLossPerSec', 'CR Loss/Sec', (s) => s.crLossPerSec),
         col('supplyCostPerMonth', 'Supplies/Mon', (s) => s.suppliesMo),
+        logisticsCol(
+          'crewSalary',
+          'Crew Salary',
+          (s) => s.crewSalary,
+          asCredits: true,
+        ),
+        logisticsCol('partsPerDmod', 'Parts/D-mod', (s) => s.partsPerDmod),
         col('rarity', 'Rarity', (s) => s.rarity),
         col('breakProb', 'Break Prob', (s) => s.breakProb),
         col('minPieces', 'Min Pieces', (s) => s.minPieces),

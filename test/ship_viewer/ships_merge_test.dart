@@ -516,4 +516,189 @@ void main() {
       ], reason: "a skin has no row of its own, so it borrows the base hull's");
     });
   });
+
+  group('crew salary and parts per d-mod', () {
+    /// Vanilla with one frigate hull, its row as the scanner reads it (blank
+    /// cells are null), plus any [skins].
+    Future<List<Ship>> buildWith({
+      Map<String, dynamic> row = const {},
+      Map<String, Map<String, dynamic>> skins = const {},
+    }) => _build(
+      payloads: [
+        _payload(
+          sourceKey: kVanillaSourceKey,
+          rows: [
+            {
+              'id': 'wolf',
+              'name': 'Wolf',
+              'min crew': 15,
+              'supplies/mo': 5,
+              'base value': 12000,
+              'salary': null,
+              'salmult': null,
+              'parts/dmod': null,
+              ...row,
+            },
+          ],
+          shipFiles: {
+            'wolf.ship': {
+              'hullId': 'wolf',
+              'hullSize': 'FRIGATE',
+              'spriteName': 'graphics/ships/wolf.png',
+            },
+          },
+          skinFiles: skins,
+        ),
+      ],
+      mods: const [],
+    );
+
+    Map<String, Map<String, dynamic>> skin(Map<String, dynamic> fields) => {
+      'wolf_test.skin': {
+        'baseHullId': 'wolf',
+        'skinHullId': 'wolf_test',
+        ...fields,
+      },
+    };
+
+    test('blank columns are calculated from the .ship hull size', () async {
+      final wolf = _byId(await buildWith(), 'wolf')!;
+      expect(wolf.crewSalary!.value, 250);
+      expect(wolf.crewSalary!.isCalculated, isTrue);
+      expect(wolf.partsPerDmod!.value, 1);
+      expect(wolf.partsPerDmod!.isCalculated, isTrue);
+    });
+
+    test('a row from before 0.98.5a, without the columns, is calculated', () async {
+      final ships = await _build(
+        payloads: [
+          _payload(
+            sourceKey: kVanillaSourceKey,
+            rows: [
+              {
+                'id': 'eagle',
+                'min crew': 150,
+                'supplies/mo': 20,
+                'base value': 100000,
+              },
+            ],
+            shipFiles: {
+              'eagle.ship': {'hullId': 'eagle', 'hullSize': 'CRUISER'},
+            },
+          ),
+        ],
+        mods: const [],
+      );
+      final eagle = _byId(ships, 'eagle')!;
+      expect(eagle.crewSalary!.value, 1500);
+      expect(eagle.partsPerDmod!.value, 7);
+    });
+
+    test('filled-in columns are used as they are', () async {
+      final wolf = _byId(
+        await buildWith(row: {'salary': 400, 'salmult': 2, 'parts/dmod': 3}),
+        'wolf',
+      )!;
+      expect(wolf.crewSalary!.value, 400);
+      expect(wolf.crewSalary!.isCalculated, isFalse);
+      expect(wolf.salMult, 2);
+      expect(wolf.partsPerDmod!.value, 3);
+      expect(wolf.partsPerDmod!.isCalculated, isFalse);
+    });
+
+    test("a skin that changes nothing keeps the base hull's values", () async {
+      final skinned = _byId(
+        await buildWith(row: {'salary': 400, 'parts/dmod': 3}, skins: skin({})),
+        'wolf_test',
+      )!;
+      expect(skinned.crewSalary!.value, 400);
+      expect(skinned.crewSalary!.isCalculated, isFalse);
+      expect(skinned.partsPerDmod!.value, 3);
+    });
+
+    test("a skin's salary mult works the salary out again", () async {
+      final skinned = _byId(
+        await buildWith(row: {'salary': 400}, skins: skin({'salMult': 0.5})),
+        'wolf_test',
+      )!;
+      expect(skinned.crewSalary!.value, 125, reason: '50 × 5 × 0.5');
+      expect(skinned.crewSalary!.isCalculated, isTrue);
+    });
+
+    test("a skin's supplies/month changes supplies and the salary", () async {
+      final skinned = _byId(
+        await buildWith(
+          row: {'salary': 400, 'salmult': 2},
+          skins: skin({'suppliesPerMonth': 8}),
+        ),
+        'wolf_test',
+      )!;
+      expect(skinned.suppliesMo, 8);
+      expect(skinned.salMult, 2, reason: "kept from the base hull's row");
+      expect(skinned.crewSalary!.value, 800, reason: '50 × 8 × 2');
+    });
+
+    test("a skin's own salary wins", () async {
+      final skinned = _byId(
+        await buildWith(skins: skin({'salary': 77, 'salMult': 3})),
+        'wolf_test',
+      )!;
+      expect(skinned.crewSalary!.value, 77);
+      expect(skinned.crewSalary!.isCalculated, isFalse);
+    });
+
+    test("a skin's blank salary counts as not set", () async {
+      final skinned = _byId(
+        await buildWith(skins: skin({'salary': '', 'salMult': 3})),
+        'wolf_test',
+      )!;
+      expect(skinned.crewSalary!.value, 750, reason: '50 × 5 × 3');
+    });
+
+    test("the game's misspelled salaryMult key is ignored, like the game", () async {
+      final skinned = _byId(
+        await buildWith(skins: skin({'salaryMult': 0.25})),
+        'wolf_test',
+      )!;
+      expect(skinned.crewSalary!.value, 250);
+    });
+
+    test("a skin's base value mult works the parts out again", () async {
+      final skinned = _byId(
+        await buildWith(skins: skin({'baseValueMult': 3})),
+        'wolf_test',
+      )!;
+      expect(skinned.baseValue, 36000);
+      expect(skinned.partsPerDmod!.value, 2, reason: '36,000 ÷ 15,000 = 2.4');
+      expect(skinned.partsPerDmod!.isCalculated, isTrue);
+    });
+
+    test("parts the base hull sets are kept over a skin's base value", () async {
+      final skinned = _byId(
+        await buildWith(
+          row: {'parts/dmod': 5},
+          skins: skin({'baseValueMult': 3}),
+        ),
+        'wolf_test',
+      )!;
+      expect(skinned.partsPerDmod!.value, 5);
+    });
+
+    test("a skin's own parts win", () async {
+      final skinned = _byId(
+        await buildWith(row: {'parts/dmod': 5}, skins: skin({'parts/dmod': 9})),
+        'wolf_test',
+      )!;
+      expect(skinned.partsPerDmod!.value, 9);
+      expect(skinned.partsPerDmod!.isCalculated, isFalse);
+    });
+
+    test('a skin that adds the STATION hint hides the parts', () async {
+      final skinned = _byId(
+        await buildWith(skins: skin({'addHints': ['STATION']})),
+        'wolf_test',
+      )!;
+      expect(skinned.partsPerDmod, isNull);
+    });
+  });
 }

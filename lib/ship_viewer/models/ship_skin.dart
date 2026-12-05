@@ -1,4 +1,5 @@
 import 'package:dart_mappable/dart_mappable.dart';
+import 'package:trios/utils/dart_mappable_utils.dart';
 
 part 'ship_skin.mapper.dart';
 
@@ -17,6 +18,14 @@ class ShipSkin with ShipSkinMappable {
   final num? fleetPoints;
   final num? ordnancePoints;
   final num? suppliesToRecover;
+  @MappableField(hook: SafeDoubleHook())
+  final double? suppliesPerMonth;
+  @MappableField(hook: SafeDoubleHook())
+  final double? salary;
+  @MappableField(hook: SafeDoubleHook())
+  final double? salMult;
+  @MappableField(key: 'parts/dmod', hook: SafeDoubleHook())
+  final double? partsPerDmod;
   final num? baseValue;
   final double? baseValueMult;
   final num? fighterBays;
@@ -50,6 +59,10 @@ class ShipSkin with ShipSkinMappable {
     this.fleetPoints,
     this.ordnancePoints,
     this.suppliesToRecover,
+    this.suppliesPerMonth,
+    this.salary,
+    this.salMult,
+    this.partsPerDmod,
     this.baseValue,
     this.baseValueMult,
     this.fighterBays,

@@ -990,6 +990,21 @@ class ShipsPageController extends Notifier<ShipsPageState>
         (s) => s.suppliesMo,
       ),
       SearchField.numeric(
+        'salary',
+        'Crew salary per month',
+        (s) => s.crewSalary?.value,
+      ),
+      SearchField.numeric(
+        'salarymult',
+        'Crew salary multiplier',
+        (s) => s.salMult ?? 1,
+      ),
+      SearchField.numeric(
+        'parts',
+        'Domain-grade parts per d-mod repaired',
+        (s) => s.partsPerDmod?.value,
+      ),
+      SearchField.numeric(
         'sensorprofile',
         'Sensor profile',
         (s) => s.sensorProfile,

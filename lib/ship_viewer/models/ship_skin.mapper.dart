@@ -98,6 +98,35 @@ class ShipSkinMapper extends ClassMapperBase<ShipSkin> {
     _$suppliesToRecover,
     opt: true,
   );
+  static double? _$suppliesPerMonth(ShipSkin v) => v.suppliesPerMonth;
+  static const Field<ShipSkin, double> _f$suppliesPerMonth = Field(
+    'suppliesPerMonth',
+    _$suppliesPerMonth,
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$salary(ShipSkin v) => v.salary;
+  static const Field<ShipSkin, double> _f$salary = Field(
+    'salary',
+    _$salary,
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$salMult(ShipSkin v) => v.salMult;
+  static const Field<ShipSkin, double> _f$salMult = Field(
+    'salMult',
+    _$salMult,
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
+  static double? _$partsPerDmod(ShipSkin v) => v.partsPerDmod;
+  static const Field<ShipSkin, double> _f$partsPerDmod = Field(
+    'partsPerDmod',
+    _$partsPerDmod,
+    key: r'parts/dmod',
+    opt: true,
+    hook: SafeDoubleHook(),
+  );
   static num? _$baseValue(ShipSkin v) => v.baseValue;
   static const Field<ShipSkin, num> _f$baseValue = Field(
     'baseValue',
@@ -219,6 +248,10 @@ class ShipSkinMapper extends ClassMapperBase<ShipSkin> {
     #fleetPoints: _f$fleetPoints,
     #ordnancePoints: _f$ordnancePoints,
     #suppliesToRecover: _f$suppliesToRecover,
+    #suppliesPerMonth: _f$suppliesPerMonth,
+    #salary: _f$salary,
+    #salMult: _f$salMult,
+    #partsPerDmod: _f$partsPerDmod,
     #baseValue: _f$baseValue,
     #baseValueMult: _f$baseValueMult,
     #fighterBays: _f$fighterBays,
@@ -254,6 +287,10 @@ class ShipSkinMapper extends ClassMapperBase<ShipSkin> {
       fleetPoints: data.dec(_f$fleetPoints),
       ordnancePoints: data.dec(_f$ordnancePoints),
       suppliesToRecover: data.dec(_f$suppliesToRecover),
+      suppliesPerMonth: data.dec(_f$suppliesPerMonth),
+      salary: data.dec(_f$salary),
+      salMult: data.dec(_f$salMult),
+      partsPerDmod: data.dec(_f$partsPerDmod),
       baseValue: data.dec(_f$baseValue),
       baseValueMult: data.dec(_f$baseValueMult),
       fighterBays: data.dec(_f$fighterBays),
@@ -366,6 +403,10 @@ abstract class ShipSkinCopyWith<$R, $In extends ShipSkin, $Out>
     num? fleetPoints,
     num? ordnancePoints,
     num? suppliesToRecover,
+    double? suppliesPerMonth,
+    double? salary,
+    double? salMult,
+    double? partsPerDmod,
     num? baseValue,
     double? baseValueMult,
     num? fighterBays,
@@ -528,6 +569,10 @@ class _ShipSkinCopyWithImpl<$R, $Out>
     Object? fleetPoints = $none,
     Object? ordnancePoints = $none,
     Object? suppliesToRecover = $none,
+    Object? suppliesPerMonth = $none,
+    Object? salary = $none,
+    Object? salMult = $none,
+    Object? partsPerDmod = $none,
     Object? baseValue = $none,
     Object? baseValueMult = $none,
     Object? fighterBays = $none,
@@ -561,6 +606,10 @@ class _ShipSkinCopyWithImpl<$R, $Out>
       if (fleetPoints != $none) #fleetPoints: fleetPoints,
       if (ordnancePoints != $none) #ordnancePoints: ordnancePoints,
       if (suppliesToRecover != $none) #suppliesToRecover: suppliesToRecover,
+      if (suppliesPerMonth != $none) #suppliesPerMonth: suppliesPerMonth,
+      if (salary != $none) #salary: salary,
+      if (salMult != $none) #salMult: salMult,
+      if (partsPerDmod != $none) #partsPerDmod: partsPerDmod,
       if (baseValue != $none) #baseValue: baseValue,
       if (baseValueMult != $none) #baseValueMult: baseValueMult,
       if (fighterBays != $none) #fighterBays: fighterBays,
@@ -603,6 +652,10 @@ class _ShipSkinCopyWithImpl<$R, $Out>
       #suppliesToRecover,
       or: $value.suppliesToRecover,
     ),
+    suppliesPerMonth: data.get(#suppliesPerMonth, or: $value.suppliesPerMonth),
+    salary: data.get(#salary, or: $value.salary),
+    salMult: data.get(#salMult, or: $value.salMult),
+    partsPerDmod: data.get(#partsPerDmod, or: $value.partsPerDmod),
     baseValue: data.get(#baseValue, or: $value.baseValue),
     baseValueMult: data.get(#baseValueMult, or: $value.baseValueMult),
     fighterBays: data.get(#fighterBays, or: $value.fighterBays),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trios/mod_manager/homebrew_grid/wisp_grid.dart';
 import 'package:trios/models/mod_variant.dart';
 import 'package:trios/ship_viewer/models/ship_engine_slot.dart';
+import 'package:trios/ship_viewer/models/ship_logistics.dart';
 import 'package:trios/ship_viewer/models/ship_weapon_slot.dart';
 import 'package:trios/utils/dart_mappable_utils.dart';
 import 'package:trios/utils/packed_numbers.dart';
@@ -79,24 +80,33 @@ class Ship with ShipMappable implements WispGridItem {
   final double? maxBurn;
   @MappableField(key: 'base value')
   final double? baseValue;
-  @MappableField(key: 'cr %/day')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'cr %/day', hook: SafeDoubleHook())
   final double? crPercentPerDay;
-  @MappableField(key: 'cr to deploy')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'cr to deploy', hook: SafeDoubleHook())
   final double? crToDeploy;
-  @MappableField(key: 'peak cr sec')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'peak cr sec', hook: SafeDoubleHook())
   final double? peakCrSec;
-  @MappableField(key: 'cr loss/sec')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'cr loss/sec', hook: SafeDoubleHook())
   final double? crLossPerSec;
-  @MappableField(key: 'supplies/rec')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'supplies/rec', hook: SafeDoubleHook())
   final double? suppliesRec;
-  @MappableField(key: 'supplies/mo')
-  @MappableField(hook: SafeDoubleHook())
+  @MappableField(key: 'supplies/mo', hook: SafeDoubleHook())
   final double? suppliesMo;
+
+  /// Crew salary per month as the data sets it. Null when blank; see
+  /// [crewSalary] for the value the game uses.
+  @MappableField(key: 'salary', hook: SafeDoubleHook())
+  final double? salaryFromData;
+
+  /// Multiplier for the calculated crew salary. Null when blank (the game
+  /// uses 1).
+  @MappableField(key: 'salmult', hook: SafeDoubleHook())
+  final double? salMult;
+
+  /// Domain-grade parts per d-mod repair as the data sets it. Null when
+  /// blank; see [partsPerDmod] for the value the game uses.
+  @MappableField(key: 'parts/dmod', hook: SafeDoubleHook())
+  final double? partsPerDmodFromData;
   @MappableField(hook: StringArrayHook())
   final List<String>? hints;
   @MappableField(hook: StringArrayHook())
@@ -224,6 +234,9 @@ class Ship with ShipMappable implements WispGridItem {
     this.crLossPerSec,
     this.suppliesRec,
     this.suppliesMo,
+    this.salaryFromData,
+    this.salMult,
+    this.partsPerDmodFromData,
     List<String>? hints,
     List<String>? tags,
     this.rarity,
@@ -323,6 +336,9 @@ class Ship with ShipMappable implements WispGridItem {
         'crLossPerSec': crLossPerSec,
         'suppliesRec': suppliesRec,
         'suppliesMo': suppliesMo,
+        'salaryFromData': salaryFromData,
+        'salMult': salMult,
+        'partsPerDmodFromData': partsPerDmodFromData,
         'hints': hints,
         'tags': tags,
         'rarity': rarity,
@@ -395,6 +411,26 @@ class Ship with ShipMappable implements WispGridItem {
       weaponSlots?.any((s) => s.isStationModule) ?? false;
 
   double? get deploymentPoints => suppliesRec;
+
+  /// Crew salary per month, before skills and hullmods, as the game works it
+  /// out. Null for a hull with no crew.
+  late final ShipLogisticsValue? crewSalary = crewSalaryFor(
+    hullSize: hullSize,
+    minCrew: minCrew,
+    suppliesPerMonth: suppliesMo,
+    salaryMult: salMult,
+    salary: salaryFromData,
+  );
+
+  /// Domain-grade parts per d-mod repair, as the game calculates it. Null where
+  /// the game shows none (stations, unrecoverable hulls).
+  late final ShipLogisticsValue? partsPerDmod = partsPerDmodFor(
+    hullSize: hullSize,
+    baseValue: baseValue,
+    partsPerDmod: partsPerDmodFromData,
+    hints: hints,
+    tags: tags,
+  );
 
   /// Base sensor value for this hull size (same for profile and strength).
   late final int? _baseSensorValue = switch (hullSize?.toLowerCase()) {

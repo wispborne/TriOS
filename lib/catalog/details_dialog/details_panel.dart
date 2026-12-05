@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:trios/catalog/ai_use_filter.dart';
+import 'package:trios/catalog/details_dialog/ai_use_tooltip.dart';
 import 'package:trios/catalog/details_dialog/details_panel_section.dart';
 import 'package:trios/catalog/models/catalog_extras.dart';
 import 'package:trios/catalog/models/catalog_mod.dart';
@@ -108,13 +108,6 @@ class _AiUseRow extends StatelessWidget {
 
   const _AiUseRow({required this.aiUse});
 
-  static final Map<String, String> _areaLabels = {
-    for (final group in aiUseGroups)
-      for (final area in group.areas) area.key: area.label,
-  };
-
-  static String _areaLabel(String key) => _areaLabels[key] ?? key.toTitleCase();
-
   /// The value shown in the row.
   static String _value(CatalogAiUse? aiUse) {
     if (aiUse == null) return 'Not checked yet';
@@ -123,35 +116,19 @@ class _AiUseRow extends StatelessWidget {
       false => 'None',
       true => {
         for (final use in aiUse.uses ?? const <CatalogAiUseEntry>[])
-          _areaLabel(use.area),
+          aiUseAreaLabel(use.area),
       }.join(', ').let((text) => text.isEmpty ? 'Yes' : text),
     };
-  }
-
-  /// The uses, tools and the author's own words, for the hover text.
-  static String _details(CatalogAiUse aiUse) {
-    final lines = <String>[
-      for (final use in aiUse.uses ?? const <CatalogAiUseEntry>[])
-        [
-          _areaLabel(use.area),
-          [
-            ?use.how,
-            ?use.extent,
-            if (use.isOptional == true) 'optional',
-          ].join(', '),
-        ].where((part) => part.isNotEmpty).join(': '),
-      if (aiUse.tools?.isNotEmpty ?? false) 'Tools: ${aiUse.tools!.join(', ')}',
-      if (aiUse.quote?.trim().isNotEmpty ?? false) '"${aiUse.quote!.trim()}"',
-    ];
-    return lines.join('\n');
   }
 
   @override
   Widget build(BuildContext context) {
     final use = aiUse;
-    final details = use == null ? '' : _details(use);
     final row = SidePanelRow.text('AI use', _value(use));
-    if (details.isEmpty) return row;
-    return MovingTooltipWidget.text(message: details, child: row);
+    if (use == null || !AiUseTooltip.hasContent(use)) return row;
+    return MovingTooltipWidget.framed(
+      tooltipWidget: AiUseTooltip(aiUse: use),
+      child: row,
+    );
   }
 }

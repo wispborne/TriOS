@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:trios/ship_viewer/models/ship.dart';
 import 'package:trios/ship_viewer/models/ship_logistics.dart';
+import 'package:trios/ship_viewer/ship_manager.dart';
 import 'package:trios/ship_viewer/ships_page_controller.dart';
 import 'package:trios/ship_viewer/widgets/ship_blueprint_view.dart';
 import 'package:trios/ship_viewer/widgets/ship_codex_card.dart';
 import 'package:trios/utils/extensions.dart';
+import 'package:trios/widgets/checkbox_with_label.dart';
 import 'package:trios/widgets/dialog_pager.dart';
+import 'package:trios/widgets/disable.dart';
 import 'package:trios/widgets/merge_mod_sources_view.dart';
 import 'package:trios/widgets/mod_data_file_menu.dart';
 import 'package:trios/widgets/moving_tooltip.dart';
@@ -26,6 +29,8 @@ void showShipDetailsDialog(
       ? siblings
       : [s];
   final startIndex = items.indexWhere((other) => other.id == s.id);
+  // Stays as it is while paging, and starts off each time the dialog opens.
+  final showOriginal = ValueNotifier(false);
 
   showDialog(
     context: context,
@@ -41,6 +46,7 @@ void showShipDetailsDialog(
             ref,
             ship,
             pagerControls: pagerControls,
+            showOriginal: showOriginal,
           ),
         ),
       );
@@ -51,12 +57,55 @@ void showShipDetailsDialog(
 /// The ship dialog's contents for one ship. [pagerControls] is the
 /// Previous/Next button pair from [DialogPager]; it sits in the top-right
 /// corner, left of the Close icon.
+///
+/// With [showOriginal], the dialog has a "Show original" checkbox that swaps
+/// in the ship without other mods' changes.
 Widget buildShipDetailsDialogBody(
   BuildContext context,
   WidgetRef ref,
   Ship s, {
   Widget pagerControls = const SizedBox.shrink(),
+  ValueNotifier<bool>? showOriginal,
 }) {
+  if (showOriginal == null) {
+    return _buildDialogBody(context, ref, s, s, pagerControls, null);
+  }
+  return ValueListenableBuilder<bool>(
+    valueListenable: showOriginal,
+    builder: (context, isOriginalShown, _) => Consumer(
+      builder: (context, ref, _) {
+        final isChanged = ref.watch(shipChangedByOtherModsProvider(s.id));
+        final shown = isChanged && isOriginalShown
+            ? ref.watch(originalShipProvider(s.id)) ?? s
+            : s;
+        return _buildDialogBody(
+          context,
+          ref,
+          s,
+          shown,
+          pagerControls,
+          ShowOriginalCheckbox(
+            value: isOriginalShown,
+            isEnabled: isChanged,
+            onChanged: (value) => showOriginal.value = value,
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// [shown] is the ship whose details are drawn: [s] itself, or [s] without
+/// other mods' changes. The file buttons always open [s]'s files, so every
+/// mod's copy can still be opened.
+Widget _buildDialogBody(
+  BuildContext context,
+  WidgetRef ref,
+  Ship s,
+  Ship shown,
+  Widget pagerControls,
+  Widget? showOriginalCheckbox,
+) {
   final theme = Theme.of(context);
 
   return SelectionArea(
@@ -70,10 +119,11 @@ Widget buildShipDetailsDialogBody(
             children: [
               _buildShipInfoPane(
                 context,
-                s,
+                shown,
                 theme,
                 ref.read(shipsPageControllerProvider),
                 pagerControls,
+                showOriginalCheckbox,
               ),
               const SizedBox(height: 12),
               Row(
@@ -127,6 +177,7 @@ Widget _buildShipInfoPane(
   ThemeData theme,
   ShipsPageState controllerState,
   Widget pagerControls,
+  Widget? showOriginalCheckbox,
 ) {
   Widget section(String title) => Padding(
     padding: const EdgeInsets.only(top: 12, bottom: 4),
@@ -239,11 +290,19 @@ Widget _buildShipInfoPane(
       const SizedBox(height: 16),
       Padding(
         padding: const .only(bottom: 8),
-        child: mergeModSourcesView(
-          s.modSources,
-          theme,
-          fileLabel: 'Ship file',
-          fallbackName: s.modVariant?.modInfo.nameOrId ?? 'Vanilla',
+        // The checkbox sits beside the mod lines, since it changes what they
+        // say.
+        child: Column(
+          crossAxisAlignment: .start,
+          children: [
+            mergeModSourcesView(
+              s.modSources,
+              theme,
+              fileLabel: 'Ship file',
+              fallbackName: s.modVariant?.modInfo.nameOrId ?? 'Vanilla',
+            ),
+            ?showOriginalCheckbox,
+          ],
         ),
       ),
       _kv('Hull Size', s.hullSizeForDisplay(), theme),
@@ -447,4 +506,48 @@ Widget _chip(String label, String value) {
       ),
     ),
   );
+}
+
+/// The "Show original" checkbox. Grayed out when no other mod changes the
+/// ship, since there would be nothing to take out.
+class ShowOriginalCheckbox extends StatelessWidget {
+  final bool value;
+  final bool isEnabled;
+  final ValueChanged<bool> onChanged;
+
+  const ShowOriginalCheckbox({
+    super.key,
+    required this.value,
+    required this.isEnabled,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MovingTooltipWidget.text(
+      message: isEnabled
+          ? 'Show this ship without changes from other mods.'
+          : 'No other mods change this ship.',
+      child: Disable(
+        isEnabled: isEnabled,
+        // Sized to sit beside the mod lines' small text, not as a form field.
+        child: Theme(
+          data: theme.copyWith(
+            checkboxTheme: theme.checkboxTheme.copyWith(
+              visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+            ),
+          ),
+          child: CheckboxWithLabel(
+            label: 'Show original',
+            labelStyle: theme.textTheme.bodySmall,
+            checkboxScale: 0.8,
+            textPadding: .zero,
+            value: isEnabled && value,
+            onChanged: (checked) => onChanged(checked ?? false),
+          ),
+        ),
+      ),
+    );
+  }
 }

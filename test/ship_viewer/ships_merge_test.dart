@@ -837,4 +837,247 @@ void main() {
       expect(skinned.partsPerDmod, isNull);
     });
   });
+
+  group('the ship without other mods\' changes', () {
+    final vanillaAfflictor = _payload(
+      sourceKey: kVanillaSourceKey,
+      rows: [
+        {'id': 'afflictor', 'name': 'Afflictor', 'hitpoints': 2500},
+      ],
+      shipFiles: {
+        'afflictor.ship': {
+          'hullId': 'afflictor',
+          'spriteName': 'graphics/ships/afflictor.png',
+        },
+      },
+      skinFiles: {
+        'afflictor_d_pirates.skin': {
+          'baseHullId': 'afflictor',
+          'skinHullId': 'afflictor_d_pirates',
+          'hullName': 'Afflictor (P)',
+          'spriteName': 'graphics/ships/afflictor_d_pirates.png',
+        },
+      },
+    );
+
+    /// A ship row and `.ship` file for a hull only [variant] adds.
+    ShipsCachePayload modHull(ModVariant variant, String id, int hitpoints) =>
+        _payload(
+          sourceKey: variant.smolId,
+          rows: [
+            {'id': id, 'name': id, 'hitpoints': hitpoints},
+          ],
+          shipFiles: {
+            '$id.ship': {'hullId': id, 'spriteName': 'graphics/ships/$id.png'},
+          },
+        );
+
+    /// Builds every ship from [payloads], then [shipId] again without other
+    /// mods' changes. Also says whether it counts as changed, and which
+    /// sources the image lookup was limited to.
+    Future<_OriginalResult> original(
+      List<ShipsCachePayload> payloads,
+      List<Mod> mods,
+      String shipId,
+    ) async {
+      final ships = await _build(payloads: payloads, mods: mods);
+      final byId = {for (final ship in ships) ship.id: ship};
+      final imageSources = <String>[];
+      final built = buildOriginalShip(
+        ship: byId[shipId]!,
+        shipsById: byId,
+        payloads: payloads,
+        allSources: orderedSources(mods.map((mod) => mod.modVariants.first)),
+        resolverFor: (sources) {
+          imageSources.addAll(sources.map((s) => s.name));
+          return GameFileResolver(const []);
+        },
+      );
+      return _OriginalResult(
+        current: byId[shipId]!,
+        original: built,
+        isChanged: isShipChangedByOtherMods(byId[shipId]!, byId),
+        imageSources: imageSources,
+      );
+    }
+
+    test('a vanilla skin goes back to vanilla\'s sprite', () async {
+      final pmmmve = _variant('PMMMVE');
+      final result = await original(
+        [
+          vanillaAfflictor,
+          _payload(
+            sourceKey: pmmmve.smolId,
+            skinFiles: {
+              'afflictor_d_pirates.skin': {
+                'baseHullId': 'afflictor',
+                'skinHullId': 'afflictor_d_pirates',
+                'spriteName': 'graphics/ships/pmm_afflictor_p.png',
+              },
+            },
+          ),
+        ],
+        [_mod(pmmmve)],
+        'afflictor_d_pirates',
+      );
+
+      expect(result.isChanged, isTrue);
+      expect(result.current.spriteName, 'graphics/ships/pmm_afflictor_p.png');
+      expect(
+        result.original!.spriteName,
+        'graphics/ships/afflictor_d_pirates.png',
+      );
+      expect(result.original!.name, 'Afflictor (P)');
+      expect(result.original!.modSources!.fileWinner, 'Vanilla');
+      expect(result.imageSources, [
+        'Vanilla',
+      ], reason: "another mod's art is left out too");
+    });
+
+    test('a vanilla hull goes back to vanilla\'s row when a mod replaced it', () async {
+      final rebalance = _variant('Rebalance');
+      final result = await original(
+        [vanillaAfflictor, modHull(rebalance, 'afflictor', 9000)],
+        [_mod(rebalance)],
+        'afflictor',
+      );
+
+      expect(result.isChanged, isTrue);
+      expect(result.current.hitpoints, 9000);
+      expect(result.original!.hitpoints, 2500);
+      expect(result.original!.modVariant, isNull);
+    });
+
+    test('a skin on a rebalanced hull uses the hull\'s vanilla stats', () async {
+      final rebalance = _variant('Rebalance');
+      final result = await original(
+        [vanillaAfflictor, modHull(rebalance, 'afflictor', 9000)],
+        [_mod(rebalance)],
+        'afflictor_d_pirates',
+      );
+
+      expect(
+        result.isChanged,
+        isTrue,
+        reason: 'the hull the skin is built on was changed',
+      );
+      expect(result.current.hitpoints, 9000);
+      expect(result.original!.hitpoints, 2500);
+    });
+
+    test('a mod\'s own ship that no other mod touches is unchanged', () async {
+      final adder = _variant('Adder');
+      final result = await original(
+        [vanillaAfflictor, modHull(adder, 'newship', 500)],
+        [_mod(adder)],
+        'newship',
+      );
+
+      expect(result.isChanged, isFalse);
+      expect(result.original!.hitpoints, 500);
+      expect(result.original!.modVariant?.modInfo.name, 'Adder');
+      expect(result.imageSources, ['Adder', 'Vanilla']);
+    });
+
+    test('a mod\'s ship goes back to its own sprite when a later mod changes '
+        'its .ship file', () async {
+      final adder = _variant('Adder');
+      final resprite = _variant('Z-resprite');
+      final result = await original(
+        [
+          vanillaAfflictor,
+          modHull(adder, 'newship', 500),
+          _payload(
+            sourceKey: resprite.smolId,
+            shipFiles: {
+              'newship.ship': {
+                'hullId': 'newship',
+                'spriteName': 'graphics/ships/newship_redrawn.png',
+              },
+            },
+          ),
+        ],
+        [_mod(adder), _mod(resprite)],
+        'newship',
+      );
+
+      expect(result.isChanged, isTrue);
+      expect(result.current.spriteName, 'graphics/ships/newship_redrawn.png');
+      expect(result.original!.spriteName, 'graphics/ships/newship.png');
+      expect(result.imageSources, ['Adder', 'Vanilla']);
+    });
+
+    test('a mod\'s ship goes back to the row of the mod that added it', () async {
+      final adder = _variant('Adder');
+      final override = _variant('A-override');
+      final result = await original(
+        [
+          vanillaAfflictor,
+          modHull(adder, 'newship', 500),
+          _payload(
+            sourceKey: override.smolId,
+            rows: [
+              {'id': 'newship', 'name': 'newship', 'hitpoints': 7000},
+            ],
+          ),
+        ],
+        [_mod(adder), _mod(override)],
+        'newship',
+      );
+
+      // A-override is first in load order, so its row wins and the ship is
+      // listed under it. Adder's .ship file says Adder added the ship.
+      expect(result.current.hitpoints, 7000);
+      expect(result.current.modVariant?.modInfo.name, 'A-override');
+      expect(result.isChanged, isTrue);
+      expect(result.original!.hitpoints, 500);
+      expect(result.original!.modVariant?.modInfo.name, 'Adder');
+      expect(result.imageSources, ['Adder', 'Vanilla']);
+    });
+
+    test('a mod\'s skin keeps the hull another mod adds', () async {
+      final hulls = _variant('Hull Pack');
+      final skins = _variant('Skin Pack');
+      final bystander = _variant('Bystander');
+      final result = await original(
+        [
+          vanillaAfflictor,
+          modHull(hulls, 'raven', 4000),
+          modHull(bystander, 'unrelated', 1),
+          _payload(
+            sourceKey: skins.smolId,
+            skinFiles: {
+              'raven_red.skin': {
+                'baseHullId': 'raven',
+                'skinHullId': 'raven_red',
+                'hullName': 'Red Raven',
+              },
+            },
+          ),
+        ],
+        [_mod(hulls), _mod(skins), _mod(bystander)],
+        'raven_red',
+      );
+
+      expect(result.isChanged, isFalse);
+      expect(result.original!.name, 'Red Raven');
+      expect(result.original!.hitpoints, 4000);
+      expect(result.imageSources, ['Hull Pack', 'Skin Pack', 'Vanilla']);
+    });
+  });
+}
+
+/// What [buildOriginalShip] gave back, next to the ship as it is now.
+class _OriginalResult {
+  final Ship current;
+  final Ship? original;
+  final bool isChanged;
+  final List<String> imageSources;
+
+  const _OriginalResult({
+    required this.current,
+    required this.original,
+    required this.isChanged,
+    required this.imageSources,
+  });
 }

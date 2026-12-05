@@ -23,6 +23,7 @@ import 'package:trios/utils/game_json_values.dart';
 import 'package:trios/utils/log_collapser.dart';
 import 'package:trios/utils/logging.dart';
 import 'package:trios/utils/mod_data_files.dart';
+import 'package:trios/utils/ordered_sources_provider.dart';
 import 'package:trios/viewer_cache/cached_stream_list_notifier.dart';
 import 'package:trios/viewer_cache/cached_variant_store.dart';
 import 'package:trios/viewer_cache/graphics_index_manager.dart';
@@ -126,6 +127,137 @@ final shipListNotifierProvider = Provider.family<AsyncValue<List<Ship>>, bool>((
   );
   return AsyncValue.data(ships);
 });
+
+/// Every installed mod's ships by id, for looking up a skin's base hull.
+final _shipsByIdProvider = Provider<Map<String, Ship>>((ref) {
+  final ships = ref.watch(shipListNotifierProvider(false)).value ?? const [];
+  return {for (final ship in ships) ship.id: ship};
+});
+
+/// Whether a mod other than the ones the ship comes from changes it, or
+/// changes the hull a skin is built on. See [isShipChangedByOtherMods].
+final shipChangedByOtherModsProvider = Provider.autoDispose
+    .family<bool, String>((ref, shipId) {
+      final byId = ref.watch(_shipsByIdProvider);
+      final ship = byId[shipId];
+      return ship != null && isShipChangedByOtherMods(ship, byId);
+    });
+
+/// The ship with the given id built from only the game core and the mods it
+/// comes from, leaving out every other mod's changes. See
+/// [buildOriginalShip]. Null until the ships list has loaded.
+final originalShipProvider = Provider.autoDispose.family<Ship?, String>((
+  ref,
+  shipId,
+) {
+  final payloads = ref.watch(shipSourcesProvider).value;
+  final byId = ref.watch(_shipsByIdProvider);
+  final ship = byId[shipId];
+  if (payloads == null || ship == null) return null;
+
+  final graphics = {
+    for (final payload in ref.watch(graphicsIndexProvider).value ?? const [])
+      payload.sourceKey: payload,
+  };
+  return buildOriginalShip(
+    ship: ship,
+    shipsById: byId,
+    payloads: payloads,
+    allSources: ref.watch(orderedSourcesProvider(false)),
+    resolverFor: (sources) => GameFileResolver([
+      for (final source in sources)
+        if (graphics[source.key] case final payload?) payload.asSource,
+    ]),
+  );
+});
+
+/// [ship] followed by the hulls it is built on: a skin, its base hull, and
+/// so on down to a hull that isn't a skin. Stops early at a base hull that
+/// isn't in [shipsById].
+List<Ship> _shipAndBaseHulls(Ship ship, Map<String, Ship> shipsById) {
+  final chain = [ship];
+  var current = ship;
+  while (current.isSkin) {
+    final base = shipsById[current.baseHullId];
+    if (base == null || chain.contains(base)) break;
+    chain.add(base);
+    current = base;
+  }
+  return chain;
+}
+
+/// The name of the source [ship] comes from: "Vanilla" or a mod's name.
+///
+/// - A skin: the source it belongs to (see [DeepMergeResult.owningSource]).
+/// - A hull vanilla has a row for: vanilla, even when a mod's row replaces
+///   vanilla's.
+/// - Any other hull: the first mod in load order with a `.ship` file for it,
+///   since a mod that only replaces the row didn't add the ship. With no
+///   `.ship` file from a mod, the mod whose row is used.
+String _homeSourceName(Ship ship) {
+  final sources = ship.modSources;
+  if (sources == null) {
+    return ship.modVariant?.modInfo.nameOrId ?? kVanillaSourceName;
+  }
+  // A skin's "stats" line names who it belongs to.
+  if (!sources.hasStatsRow) return sources.statsWinner;
+  if (sources.statsWinner == kVanillaSourceName ||
+      sources.statsIgnored.contains(kVanillaSourceName)) {
+    return kVanillaSourceName;
+  }
+  // The file sources list the winner first, then the other mods in the order
+  // they were applied. The winner was applied last, so the first mod applied
+  // is the first of the others, or the winner when there are none.
+  final modFiles = sources.fileSources.where((f) => !f.isVanilla).toList();
+  final firstModFile = modFiles.length > 1 ? modFiles[1] : modFiles.firstOrNull;
+  return firstModFile?.sourceName ?? sources.statsWinner;
+}
+
+/// The names of the sources [chain] comes from, and always vanilla.
+Set<String> _homeSourceNames(List<Ship> chain) => {
+  kVanillaSourceName,
+  for (final hull in chain) _homeSourceName(hull),
+};
+
+/// Whether a mod other than the ones [ship] comes from changes it, or changes
+/// the hull a skin is built on. A mod whose row is replaced by another
+/// source's row changes nothing, so it doesn't count.
+bool isShipChangedByOtherMods(Ship ship, Map<String, Ship> shipsById) {
+  final chain = _shipAndBaseHulls(ship, shipsById);
+  final homeNames = _homeSourceNames(chain);
+  for (final hull in chain) {
+    final sources = hull.modSources;
+    if (sources == null) continue;
+    if (!homeNames.contains(sources.statsWinner)) return true;
+    if (sources.fileSources.any((f) => !homeNames.contains(f.sourceName))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// [ship] built again from only the game core and the mods it comes from,
+/// leaving out every other mod's changes. For a skin, the mods its base hulls
+/// come from are kept too, or there would be no hull to build it on.
+///
+/// [allSources] is every source in load order; the ones kept are picked out
+/// of it by name. [resolverFor] finds images in only the sources it is given,
+/// so another mod's replacement art is left out as well.
+Ship? buildOriginalShip({
+  required Ship ship,
+  required Map<String, Ship> shipsById,
+  required List<ShipsCachePayload> payloads,
+  required List<MergeSource> allSources,
+  required GameFileResolver Function(List<MergeSource> sources) resolverFor,
+}) {
+  final homeNames = _homeSourceNames(_shipAndBaseHulls(ship, shipsById));
+  final sources = allSources.where((s) => homeNames.contains(s.name)).toList();
+  return _buildShips(
+    payloads,
+    sources,
+    resolverFor(sources),
+  ).where((built) => built.id == ship.id).firstOrNull;
+}
 
 /// `.ship`/`.skin` field names mapped to friendly area names for the
 /// mod-attribution tooltip. Empty value = known but hidden.

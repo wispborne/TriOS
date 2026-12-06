@@ -166,6 +166,8 @@ class _TriOSAppIconState extends ConsumerState<TriOSAppIcon>
       color: color,
       width: widget.width,
       height: widget.height,
+      cacheHeight: (widget.height * 2).toInt(),
+      cacheWidth: (widget.width * 2).toInt(),
     );
   }
 

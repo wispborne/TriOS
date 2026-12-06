@@ -60,7 +60,6 @@ class GetItPanel extends ConsumerWidget {
         : buildMenuItemToggleMuteUpdates(installedMod, ref);
 
     return SidePanelSection(
-      title: 'Get it',
       children: [
         Row(
           spacing: 8,

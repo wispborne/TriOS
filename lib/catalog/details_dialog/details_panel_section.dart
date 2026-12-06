@@ -19,12 +19,12 @@ Color detailsMutedColor(ThemeData theme) =>
 /// as the cards in the tab area, with the same heading as the settings page
 /// and the dashboard.
 class SidePanelSection extends StatelessWidget {
-  final String title;
+  final String? title;
   final List<Widget> children;
 
   const SidePanelSection({
     super.key,
-    required this.title,
+    this.title,
     required this.children,
   });
 

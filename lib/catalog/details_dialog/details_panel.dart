@@ -72,10 +72,13 @@ class _DetailsPanelState extends State<DetailsPanel> {
                         children: [
                           if (_showOriginalCategories)
                             Icon(Icons.check, size: 14, color: linkColor),
-                          Text(
-                            'Original categories',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: linkColor,
+                          MovingTooltipWidget.text(
+                            message: "The categories shown exactly as the forum's mod index and Discord list them. The catalog groups those names into its own shorter list.",
+                            child: Text(
+                              'Original categories',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: linkColor,
+                              ),
                             ),
                           ),
                         ],

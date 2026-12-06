@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 class SettingsGroup extends StatelessWidget {
-  final String name;
+  final String? name;
   final List<Widget> children;
   final double padding;
 
@@ -10,7 +10,7 @@ class SettingsGroup extends StatelessWidget {
 
   const SettingsGroup({
     super.key,
-    required this.name,
+    this.name,
     required this.children,
     this.padding = 16,
     this.contentIndent = 24,
@@ -30,12 +30,13 @@ class SettingsGroup extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text(
-                name,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(),
-              ),
+          if (name != null)
+            Row(
+              children: [
+                Text(
+                  name!,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(),
+                ),
               Expanded(
                 child: Divider(
                   indent: 8,
@@ -44,6 +45,7 @@ class SettingsGroup extends StatelessWidget {
               ),
             ],
           ),
+          if (name != null)
           SizedBox(height: padding),
           Padding(
             padding: EdgeInsets.only(left: contentIndent),

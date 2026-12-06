@@ -190,6 +190,7 @@ class HullmodCodexCard {
             DescriptionWithSubstitutions(
               description: description!.text1!,
               baseStyle: theme.textTheme.bodySmall,
+              biggerLineBreaks: false,
             ),
           ],
         ],

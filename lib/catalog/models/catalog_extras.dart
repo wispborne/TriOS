@@ -121,14 +121,14 @@ enum CatalogPictureFit { good, okay, poor, unknown }
 @MappableEnum(defaultValue: CatalogPictureSource.unknown)
 enum CatalogPictureSource { forum, discord, nexus, unknown }
 
-/// `mod-catalog-extras.json`: facts the scraper works out while it builds
+/// `mod-catalog-extras.json`: facts the scraper finds while it builds
 /// Starmodder, one record per catalog mod id.
 ///
 /// Not decoded with a mapper. [parseCatalogExtrasFile] reads it one record at
 /// a time, so one bad record doesn't hide the rest.
 class CatalogExtrasFile {
   /// The newest schema version TriOS can read. The scraper raises its number
-  /// when it renames a field or changes its shape, not when it adds one.
+  /// when it renames a field or changes its format, not when it adds one.
   static const knownSchemaVersion = 2;
 
   final int schemaVersion;
@@ -188,7 +188,7 @@ CatalogExtrasFile parseCatalogExtrasFile(Map<String, dynamic> json) {
   );
 }
 
-/// One schema 1 record of `mod-catalog-extras.json` in the schema 2 shape, so
+/// One schema 1 record of `mod-catalog-extras.json` in the schema 2 format, so
 /// files published before the scraper switched still read.
 ///
 /// | Schema 1 | Schema 2 |

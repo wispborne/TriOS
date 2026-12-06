@@ -263,7 +263,7 @@ void main() {
         expect(result, isNull);
       });
 
-      test('should handle JSON with type mismatch gracefully', () {
+      test('should handle JSON with a type mismatch without error', () {
         // Arrange
         final versionFile = tempDir.resolve('version.json').toFile();
         // modVersion should be an object, not a string - this will cause parsing to fail

@@ -71,7 +71,7 @@ Map<String, String> catalogIdsByNameKey(List<CatalogMod> mods) {
 }
 
 /// Each mod's Dependencies chip values, plus each chip's label and count,
-/// worked out once from every mod.
+/// calculated once from every mod.
 class RequiresChipInfo {
   final Map<CatalogMod, List<String>> _keysByMod;
 

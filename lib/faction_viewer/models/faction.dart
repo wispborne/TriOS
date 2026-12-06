@@ -69,7 +69,7 @@ class Faction with FactionMappable implements WispGridItem {
   final Map<String, String>? music;
 
   /// Role name → `{ includeDefault: bool, <loadoutId>: weight, ... }`. Kept raw;
-  /// the shape varies and it's small.
+  /// the format varies and it's small.
   final Map<String, dynamic>? shipRoles;
 
   /// `{ hulls: { <hullId>: multiplier }, tags: { <tag>: multiplier } }`.

@@ -472,7 +472,7 @@ void main() {
       });
     });
 
-    // ------------------------------------------------ archive shapes
+    // ------------------------------------------------ archive layouts
 
     await scenario('B-01', 'zip, mod in one top folder', () async {
       final a = await makeArchive(

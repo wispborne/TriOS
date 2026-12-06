@@ -8,7 +8,7 @@ The filter engine provides a typed, scope-keyed toolkit that viewer pages (ships
 
 ### Requirement: Typed filter group taxonomy
 
-The system SHALL provide a sealed `FilterGroup<T>` type with exactly five variants covering every filter shape used by viewer pages:
+The system SHALL provide a sealed `FilterGroup<T>` type with exactly five variants covering every kind of filter used by viewer pages:
 
 - `ChipFilterGroup<T>` — tri-state (include / exclude / none) multi-value chip set, identical in purpose to today's `GridFilter`.
 - `BoolFilterGroup<T>` — a single on/off toggle rendered as a checkbox.
@@ -224,7 +224,7 @@ Chip groups continue to serialize as `Map<String, bool?>` (wrapped in the same w
 
 - **GIVEN** a persisted composite entry containing a field key that no longer exists in code
 - **WHEN** the group restores
-- **THEN** the unknown key is silently ignored and other fields restore normally
+- **THEN** the unknown key is ignored and other fields restore normally
 
 #### Scenario: The reserved logic key is never treated as a chip
 

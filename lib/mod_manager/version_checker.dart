@@ -47,7 +47,7 @@ class VersionCheckerAsyncProvider
   /// Time before the next version check can be done. Tracked per mod.
   static const versionCheckCooldown = Duration(minutes: 60);
 
-  /// Actual source of truth for the state, persists between rebuilds.
+  /// The real results, kept between rebuilds.
   final Map<String, RemoteVersionCheckResult> _versionCheckResultsCache = {};
   final _cacheLock = Mutex();
 

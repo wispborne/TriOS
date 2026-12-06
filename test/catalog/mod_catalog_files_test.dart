@@ -4,7 +4,7 @@ import 'package:trios/catalog/models/forum_data_bundle.dart';
 import 'package:trios/catalog/models/forum_llm_data.dart';
 import 'package:trios/catalog/models/mod_repo_entry.dart';
 
-/// Shapes copied from the scraper's `mod-catalog.json` and
+/// Examples copied from the scraper's `mod-catalog.json` and
 /// `mod-catalog-details.json`, trimmed to the fields TriOS reads.
 void main() {
   group('mod-catalog.json', () {

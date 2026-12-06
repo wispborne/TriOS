@@ -40,7 +40,7 @@ Each viewer page SHALL register a `List<SearchField<T>>` with its controller. A 
 - **WHEN** a `FieldToken(key:"range", op:greaterThan, value:"800")` is applied to a weapon with `range == 900`
 - **THEN** `SearchField.matches` returns `true`
 
-#### Scenario: Numeric field rejects non-numeric value gracefully
+#### Scenario: Numeric field rejects a non-numeric value without error
 - **WHEN** a numeric field receives a non-parseable value string
 - **THEN** `matches` returns `false` without throwing
 

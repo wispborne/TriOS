@@ -187,7 +187,7 @@ class VramEstimatorManager
       (obj) => obj.toMap();
 
   /// Writes the given state to [target] as pretty-printed JSON (the same
-  /// shape as the msgpack cache, just in text form). Writes atomically via
+  /// format as the msgpack cache, just in text form). Writes atomically via
   /// a sibling `.tmp` + rename so a partial write never leaves a truncated
   /// file at [target].
   Future<void> exportAsJson(

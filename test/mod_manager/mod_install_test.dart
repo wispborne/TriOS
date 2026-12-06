@@ -98,7 +98,7 @@ void main() {
   }
 
   setUpAll(() {
-    // The settings manager works out where its file is when it is created,
+    // The settings manager decides where its file is when it is created,
     // so point it at a throwaway folder, not the user's real settings.
     Constants.configDataFolderPath = Directory.systemTemp.createTempSync(
       'trios_install_test_settings_',

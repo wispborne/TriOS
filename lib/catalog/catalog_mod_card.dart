@@ -1610,8 +1610,8 @@ class _ForumStatsFromGathered extends StatelessWidget {
     );
   }
 
-  /// The license itself, cut short when it runs long, with a nudge to click
-  /// for the rest.
+  /// The license itself, cut short when it runs long, with a line saying to
+  /// click for the rest.
   static String _licenseTooltip(String license) {
     final shown = license.truncate(200);
     return license.length > 200

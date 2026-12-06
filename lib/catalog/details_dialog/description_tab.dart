@@ -41,7 +41,7 @@ class AboutTexts {
   });
 }
 
-/// Works out [AboutTexts] for [mod].
+/// Builds the [AboutTexts] for [mod].
 ///
 /// The header follows the AI summary setting, like the catalog card. The AI
 /// paragraph shows whenever AI summaries aren't turned off, even next to the

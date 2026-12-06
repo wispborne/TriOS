@@ -8,7 +8,7 @@
 /// One string rather than a list because there are a lot of these. A big mod
 /// list has thousands of ships with about sixty fields each; keeping every
 /// field as its own string cost a list, a backing array and sixty string
-/// headers per ship, which came to tens of megabytes of bookkeeping around a
+/// headers per ship, which came to tens of megabytes of overhead around a
 /// much smaller amount of actual text.
 typedef SearchIndex = Map<String, String>;
 

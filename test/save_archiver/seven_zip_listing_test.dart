@@ -161,7 +161,7 @@ Size = 2
     expect(entries.last.size, 2);
   });
 
-  group('putting paths in one shape', () {
+  group('putting paths in one format', () {
     test('Windows separators become forward slashes', () {
       expect(
         normalizeArchivePath(r'save_x\nested\file.xml'),
@@ -177,7 +177,7 @@ Size = 2
       expect(normalizeArchivePath('./save_x/file.xml'), 'save_x/file.xml');
     });
 
-    test('a path already in shape is left alone', () {
+    test('a path already in that format is left alone', () {
       expect(normalizeArchivePath('save_x/file.xml'), 'save_x/file.xml');
     });
   });

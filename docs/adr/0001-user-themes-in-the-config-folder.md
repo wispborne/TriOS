@@ -4,7 +4,7 @@ Built-in themes ship in `assets/themes.json`, which sits inside the install fold
 
 ## Considered Options
 
-A user theme could have been an overlay that names a built-in and changes some of its fields. Rejected: a built-in tweaked in a later release would silently change the appearance of someone's theme, which reads as a bug rather than an improvement. User themes are standalone.
+A user theme could have been an overlay that names a built-in and changes some of its fields. Rejected: a built-in tweaked in a later release would change the appearance of someone's theme, which reads as a bug rather than an improvement. User themes are standalone.
 
 The user file could have been keyed by display name, matching `assets/themes.json`. Rejected: the selected theme is saved by its key, so renaming a theme would lose the selection — we hit exactly that renaming a built-in during development. User themes are keyed by a slug the author picks, saved as `user:<slug>`, with the display name a separate mutable field.
 

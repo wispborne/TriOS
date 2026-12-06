@@ -115,7 +115,7 @@ The dialog SHALL use `PaletteGeneratorMixin` to generate a theme from the mod's 
 
 #### Scenario: Mod has icon
 - **WHEN** the mod has an icon file on disk
-- **THEN** the dialog's theme is derived from the icon's palette colors
+- **THEN** the dialog's theme comes from the icon's palette colors
 
 #### Scenario: No icon available
 - **WHEN** the mod has no icon (catalog-only or missing icon)

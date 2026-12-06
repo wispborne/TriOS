@@ -768,7 +768,7 @@ class _ShipBlueprintViewState extends ConsumerState<ShipBlueprintView>
   /// Build positioned module sprite widgets, shifted by [dx]/[dy] so that
   /// all coordinates are non-negative within the expanded Stack.
   ///
-  /// [hullWidth] is the parent hull's drawn width, used to work out how small
+  /// [hullWidth] is the parent hull's drawn width, used to decide how small
   /// each module's sprite can be decoded.
   List<Widget> _buildModuleSpritesOffset(
     double dx,

@@ -288,7 +288,7 @@ class _DeepLinkConfirmationDialogState
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
-                // The provenance lines are SelectableText, which would otherwise
+                // The source lines are SelectableText, which would otherwise
                 // swallow taps (the tile flashes but doesn't toggle). Route a tap
                 // on them to the same toggle; drag-to-select still works.
                 title: _modContent(
@@ -313,7 +313,7 @@ class _DeepLinkConfirmationDialogState
     );
   }
 
-  /// Shared tile body: name, status/detail, and provenance URL lines.
+  /// Shared tile body: name, status/detail, and source URL lines.
   Widget _modContent(
     BuildContext context,
     ResolvedModEntry entry, {
@@ -407,7 +407,7 @@ class _DeepLinkConfirmationDialogState
     );
   }
 
-  /// A small, selectable provenance line (icon + URL) so the user can read or
+  /// A small, selectable source line (icon + URL) so the user can read or
   /// copy exactly which link / version-checker file was used, for debugging.
   Widget _urlLine(
     ThemeData theme,

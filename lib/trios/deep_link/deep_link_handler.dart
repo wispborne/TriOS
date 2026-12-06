@@ -339,7 +339,7 @@ class DeepLinkHandler extends Notifier<void> {
   /// fails to load we fall through and let the per-batch guards handle it.
   Future<void> _ensureModsLoaded() async {
     try {
-      // The mod scan quietly returns an empty list until these paths resolve
+      // The mod scan returns an empty list until these paths resolve
       // (see reloadModVariants / getModsVariantsInFolder). On a cold start
       // they're still loading when the link arrives, so wait for them first —
       // otherwise the "already installed" checks run against an empty mod list

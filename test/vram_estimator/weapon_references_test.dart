@@ -58,8 +58,8 @@ void main() {
 
   test('picks up array-valued sprite fields like turretChargeUpSprites',
       () async {
-    // Beam and charge-up weapons store frames in arrays. The filter is
-    // shape-based so it catches list elements as readily as scalars.
+    // Beam and charge-up weapons store frames in arrays. The filter looks
+    // for anything like a path, so it catches list elements as readily as scalars.
     final fx = buildModFixture(tmp, {
       'data/weapons/charged.wpn': '''
         {
@@ -83,7 +83,7 @@ void main() {
       () async {
     // Beam weapons commonly cite their visuals via coreTexture /
     // fringeTexture, and mods add custom keys like `coreSprite` all the
-    // time. A shape-based filter catches them without a maintenance
+    // time. A filter that looks for paths catches them without a maintenance
     // burden.
     final fx = buildModFixture(tmp, {
       'data/weapons/beam.wpn': '''

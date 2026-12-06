@@ -822,7 +822,7 @@ class ShipListNotifier
         hullIdMap[variantId] = hullId;
 
         // Only create full ShipVariant objects for variants with modules.
-        // The game accepts two shapes for `modules`, so we do too:
+        // The game accepts two formats for `modules`, so we do too:
         //   a list of single-entry objects (what vanilla writes)
         //     [{"WS0017": "module_variant_id"}, {"WS0018": "other_variant"}]
         //   or one object of slot id → variant id (some mods write this)

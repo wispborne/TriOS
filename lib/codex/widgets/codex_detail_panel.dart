@@ -290,7 +290,7 @@ class CodexDetailPanel extends ConsumerWidget {
               hullmod,
               pagerControls: pagerControls,
             ),
-            // The pageable list only holds the three types above.
+            // The pageable list only has the three types above.
             _ => const SizedBox.shrink(),
           },
         ),

@@ -24,7 +24,7 @@ Two things to know about building since the upgrade:
 - `flutter build windows` used to need `--no-tree-shake-icons`. It no longer
   does. The category icon picker offers all 2,146 Material icons, and it used to
   build each `IconData` from a stored code point at run time, so the build could
-  not work out which glyphs to keep and failed with "Avoid non-constant
+  not tell which glyphs to keep and failed with "Avoid non-constant
   invocations of IconData". The generated list in
   `lib/mod_tag_manager/material_icons_all.dart` now holds `const IconData`
   values instead of plain numbers, and a saved icon is looked up in that list by
@@ -141,7 +141,7 @@ that allocation are in "Things tried that did not pay", and neither moved the
 settled figure. A page that is expensive to open is a different problem from a
 page that is expensive to keep open.
 
-## The shape of the problem
+## What the problem looks like
 
 | State | RSS | Dart heap |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ resident, then asks what each page belongs to. With every tab open:
 | Private, in blocks of 1 MB and up | 149 |
 | Private, small blocks | 9 |
 
-At startup with one tab the same shape is 65 / 7 / 103 / 87 / 6. So opening
+At startup with one tab the same breakdown is 65 / 7 / 103 / 87 / 6. So opening
 every tab adds 239 MB of Dart heap and about 69 MB of everything else.
 
 Of that 69 MB, the image cache is **11.3 MB** — TriOS asked itself and wrote the
@@ -234,7 +234,7 @@ display driver (15 MB) and Windows system DLLs. There is nothing here to cut.
 Windows reports it per process, and `tool/all_memory.ps1` reads it. TriOS uses
 **66.6 MB at startup and 72.3 MB with every tab open**, so nearly all of it is
 fixed cost — the swapchain and the glyph atlases — and opening tabs barely
-touches it. It is not in RSS, so add it on top when working out what TriOS
+touches it. It is not in RSS, so add it on top when calculating what TriOS
 really costs.
 
 ### The 331 MB that was not in RSS at all
@@ -460,7 +460,7 @@ After all of the above, no single owner of string memory is bigger than
 6.6 MB — `DescriptionsNotifier._cachedRowsByVariant`, then the graphics index
 paths at 4.6 MB, the weapon search index at 4.6 MB, `_File._path` at 4.5 MB and
 the VRAM path tails at 4.4 MB. The tail is flat, which is the sign that this
-particular seam is worked out. Anything further here is three to five megabytes
+particular area has no more to give. Anything further here is three to five megabytes
 at a time.
 
 ## Things tried that did not pay

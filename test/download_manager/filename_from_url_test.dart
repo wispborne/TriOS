@@ -8,7 +8,7 @@ import '../riverpod_test_helpers.dart';
 ///
 /// The download filename is taken from the `Content-Disposition` header; the
 /// header map is built with lowercase keys (HttpHeaders normalizes names), so a
-/// capitalized lookup silently missed it and fell back to the URL path. For
+/// capitalized lookup missed it and fell back to the URL path. For
 /// download URLs that have no extension in their path (Dropbox/Drive/forum
 /// links), that fallback produced a name with no archive extension, which the
 /// batch installer rejects as "Not a supported archive format".

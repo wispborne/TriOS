@@ -32,7 +32,7 @@ class SelectorOption {
 }
 
 /// One dropdown option per registered selector id. Labels come from the
-/// selector itself so the registry stays the single source of truth.
+/// selector itself, so they are only written in one place.
 List<SelectorOption> allSelectorOptions() {
   return VramSelectorId.values.map((id) {
     final s = resolveSelector(id, ReferencedAssetsSelectorConfig.allEnabled);

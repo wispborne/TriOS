@@ -250,7 +250,7 @@ class CatalogPageController extends Notifier<CatalogPageState>
   RequiresChipInfo _requiresInfo = const RequiresChipInfo();
 
   /// The mod list the options, Dependencies data and slider ranges were last
-  /// worked out from. They only depend on the mods, so other changes that
+  /// calculated from. They only depend on the mods, so other changes that
   /// rebuild the controller skip them.
   List<CatalogMod>? _derivedFrom;
 

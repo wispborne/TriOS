@@ -68,7 +68,7 @@ void main() {
     final classBytes = buildClassFileWithUtf8Strings([
       'graphics/portraits/explicit.png',
       'SomeClass', // should be filtered (no slash, no resource root)
-      'Ljava/lang/String;', // should be filtered (not an asset-path shape)
+      'Ljava/lang/String;', // should be filtered (doesn't look like an asset path)
     ]);
     // Place the jar outside jars/ to verify location-agnostic scanning.
     writeJar('${tmp.path}/bin/plugin.jar', {'Foo.class': classBytes});
@@ -123,7 +123,7 @@ void main() {
     expect(refs, isEmpty);
   });
 
-  test('a jar containing non-.class entries is ignored gracefully', () async {
+  test('a jar containing non-.class entries is ignored without error', () async {
     writeJar('${tmp.path}/resources.jar', {
       'META-INF/MANIFEST.MF':
           Uint8List.fromList(utf8.encode('Manifest-Version: 1.0')),

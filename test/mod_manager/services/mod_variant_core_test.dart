@@ -123,7 +123,7 @@ void main() {
           reason: 'Content should be preserved');
       });
 
-      test('should handle already enabled mod gracefully', () async {
+      test('should handle an already enabled mod without error', () async {
         // Arrange
         final modFolder = tempDir;
         final enabledFile = modFolder.resolve(Constants.modInfoFileName).toFile();

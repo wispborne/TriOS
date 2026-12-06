@@ -289,7 +289,7 @@ class PortraitsNotifier
 
   /// Read cached portrait payloads for every enabled variant in parallel and
   /// assemble a `Map<ModVariant?, List<Portrait>>` ready to drop into `state`.
-  /// Missed reads (schema mismatch, decode failure, absent file) are silently
+  /// Missed reads (schema mismatch, decode failure, absent file) are
   /// skipped — the fresh scan fills them in. Vanilla is keyed on `null`.
   Future<Map<ModVariant?, List<Portrait>>> _seedFromCache(
     List<ModVariant?> variants,

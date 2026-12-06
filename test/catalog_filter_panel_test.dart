@@ -94,7 +94,7 @@ void main() {
     final mod098 = _TestMod(name: 'Y', gameVersionReq: '0.98a');
     final modNoVersion = _TestMod(name: 'Z', gameVersionReq: null);
 
-    /// Mirrors the bucketing shape the controller uses: bucket label → raw
+    /// Mirrors the buckets the controller uses: bucket label → raw
     /// versions.
     final versionGroupOptions = <String, Set<String>>{
       '0.98': {'0.98a'},
@@ -172,7 +172,7 @@ void main() {
     });
   });
 
-  group('FilterScopeController.clearAll (Catalog shape)', () {
+  group('FilterScopeController.clearAll (Catalog setup)', () {
     test('clears every group in the catalog-style scope', () {
       final attributes = ChipFilterGroup<_TestMod>(
         id: 'attributes',

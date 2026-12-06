@@ -7,8 +7,8 @@ import 'package:trios/sector_map/sector_map_controller.dart';
 import 'package:trios/widgets/checkbox_with_label.dart';
 import 'package:trios/widgets/moving_tooltip.dart';
 
-/// The finder's knob panel: presets, resource floors+weights, hard toggles,
-/// landmark proximity, soft preferences, and the modded-condition escape hatch.
+/// The finder's options panel: presets, resource floors+weights, hard toggles,
+/// landmark proximity, soft preferences, and the toggles for modded conditions.
 class FinderPanel extends ConsumerWidget {
   final Sector sector;
 

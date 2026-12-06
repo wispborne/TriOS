@@ -124,7 +124,7 @@ The system SHALL reconcile a stored order against the current `TriOSTools` enum 
 
 #### Scenario: Stored order contains an unknown tool
 - **WHEN** the app loads a stored order that references an enum value no longer present
-- **THEN** that entry is dropped silently and the remaining order is kept intact
+- **THEN** that entry is dropped and the remaining order is kept intact
 
 #### Scenario: Duplicate tool in stored order
 - **WHEN** the stored order contains the same tool twice

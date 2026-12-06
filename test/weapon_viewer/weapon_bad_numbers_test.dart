@@ -3,7 +3,7 @@ import 'package:trios/utils/dart_mappable_utils.dart';
 import 'package:trios/weapon_viewer/models/weapon.dart';
 
 /// The game reads every number in `weapon_data.csv` with `optDouble`/`optInt`,
-/// which quietly fall back to a default when the cell holds something that
+/// which fall back to a default without a warning when the cell has something that
 /// isn't a number. These cover the same rows that used to make TriOS throw the
 /// whole weapon away. The bad values are real ones, taken from installed mods.
 void main() {
@@ -48,7 +48,7 @@ void main() {
 
     test('a repeated header row is read instead of dropped', () {
       // Crown Constellation repeats its header partway down the file, so the
-      // int column "tier" holds the word "tier".
+      // int column "tier" has the word "tier".
       final cleaned = clean({'id': 'id', 'name': 'name', 'tier': 'tier'});
       final weapon = WeaponMapper.fromMap(cleaned.data);
 

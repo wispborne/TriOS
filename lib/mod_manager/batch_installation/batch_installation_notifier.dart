@@ -149,7 +149,7 @@ class BatchInstallationNotifier extends Notifier<BatchInstallation?> {
       await scanner.scanArchive(entry);
       if (entry.status == BatchEntryStatus.failed) {
         // Surface the scan failure on the download (toast/history) instead of
-        // silently leaving the entry behind.
+        // leaving the entry behind with no message.
         Fimber.w(
           "Late entry '${entry.displayName}' failed scan: ${entry.errorDetail}",
         );

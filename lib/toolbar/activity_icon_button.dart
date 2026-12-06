@@ -246,7 +246,7 @@ class _ActivityPopup extends ConsumerStatefulWidget {
   final LayerLink link;
 
   /// The activity button. The popup hangs below it, and uses its position to
-  /// work out how much room there is down to the bottom of the window.
+  /// find how much room there is down to the bottom of the window.
   final BuildContext anchorContext;
 
   const _ActivityPopup({required this.link, required this.anchorContext});
@@ -507,8 +507,8 @@ class _ActivityPopupState extends ConsumerState<_ActivityPopup>
 /// Limits [child]'s height to what [maxHeight] returns for the height of the
 /// space this widget is laid out in.
 ///
-/// The limit is worked out during layout, so it is right on the same frame
-/// the window is resized. Worked out during build, it would be based on the
+/// The limit is calculated during layout, so it is right on the same frame
+/// the window is resized. Calculated during build, it would be based on the
 /// window's size from the frame before.
 class _HeightLimit extends StatelessWidget {
   final double Function(double availableHeight) maxHeight;

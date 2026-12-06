@@ -274,7 +274,7 @@ void main() {
     });
 
     test(
-      'does not claim success when the remover quietly does nothing',
+      'does not claim success when the remover does nothing',
       () async {
         final save = await makeSave('save_Wisp_1');
 
@@ -637,7 +637,7 @@ void main() {
     });
   });
 
-  group('working out the folder inside an archive', () {
+  group('finding the folder inside an archive', () {
     SaveArchiveEntry entry(String path, {bool isDirectory = false}) =>
         SaveArchiveEntry(
           path: path,

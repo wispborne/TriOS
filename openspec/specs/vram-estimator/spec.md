@@ -30,7 +30,7 @@ The estimator SHALL count, per mod, at most one background image — the single 
 
 ### Requirement: VramAssetSelector decides which files count toward the estimate
 
-The estimator SHALL delegate the decision of which image files a mod contributes to a pluggable `VramAssetSelector`. The selector SHALL return a list of selected assets, each carrying the file, an optional `MapType` tag (for GraphicsLib normal/material/surface maps), and a provenance marker of `referenced` or `unreferenced`. The downstream pipeline — header reading, background dedupe, aggregate totals, and display-time GraphicsLib filtering — SHALL be identical across all selectors.
+The estimator SHALL delegate the decision of which image files a mod contributes to a pluggable `VramAssetSelector`. The selector SHALL return a list of selected assets, each carrying the file, an optional `MapType` tag (for GraphicsLib normal/material/surface maps), and a source marker of `referenced` or `unreferenced`. The downstream pipeline — header reading, background dedupe, aggregate totals, and display-time GraphicsLib filtering — SHALL be identical across all selectors.
 
 #### Scenario: Selector output flows into VramMod unchanged
 - **WHEN** a selector returns an asset with `graphicsLibType = MapType.Normal`
@@ -42,7 +42,7 @@ The estimator SHALL delegate the decision of which image files a mod contributes
 
 ### Requirement: FolderScanSelector preserves the current folder-walk behavior
 
-A `FolderScanSelector` SHALL be provided that returns every image file in the mod folder except those whose relative path contains one of the configured unused indicators (currently `CURRENTLY_UNUSED`, `DO_NOT_USE`). All returned assets SHALL have provenance `referenced`. The selector SHALL tag assets with `MapType` based on the mod's GraphicsLib CSV and the GraphicsLib-mod-specific `cache/` hardcode.
+A `FolderScanSelector` SHALL be provided that returns every image file in the mod folder except those whose relative path contains one of the configured unused indicators (currently `CURRENTLY_UNUSED`, `DO_NOT_USE`). All returned assets SHALL be marked `referenced`. The selector SHALL tag assets with `MapType` based on the mod's GraphicsLib CSV and the GraphicsLib-mod-specific `cache/` hardcode.
 
 #### Scenario: Filename-marked unused files are excluded
 - **WHEN** a mod contains `graphics/ships/foo_DO_NOT_USE.png`
@@ -50,7 +50,7 @@ A `FolderScanSelector` SHALL be provided that returns every image file in the mo
 
 #### Scenario: GraphicsLib CSV tags are preserved
 - **WHEN** a mod's GraphicsLib CSV declares `graphics/ships/foo_normal.png` as a Normal map, and that file exists on disk
-- **THEN** `FolderScanSelector` SHALL return that file with `graphicsLibType = MapType.Normal` and provenance `referenced`
+- **THEN** `FolderScanSelector` SHALL return that file with `graphicsLibType = MapType.Normal` and marked `referenced`
 
 #### Scenario: GraphicsLib mod's cache folder is tagged Normal
 - **WHEN** the mod being processed is GraphicsLib itself and contains an image under a path segment `cache`
@@ -73,23 +73,23 @@ The selector SHALL tag assets with `MapType` from the GraphicsLib CSV, preservin
 
 #### Scenario: Ship sprite referenced by ship_data.csv is marked referenced
 - **WHEN** `ship_data.csv` contains a row whose `sprite name` column resolves to `graphics/ships/foo.png` and that file exists in the mod
-- **THEN** `ReferencedAssetsSelector` SHALL return that file with provenance `referenced`
+- **THEN** `ReferencedAssetsSelector` SHALL return that file marked `referenced`
 
 #### Scenario: Orphan image is marked unreferenced, not excluded
 - **WHEN** a mod contains `graphics/unused_draft.png` and no reference source mentions it
-- **THEN** `ReferencedAssetsSelector` SHALL return that file with provenance `unreferenced` (it SHALL NOT be omitted from the output)
+- **THEN** `ReferencedAssetsSelector` SHALL return that file marked `unreferenced` (it SHALL NOT be omitted from the output)
 
 #### Scenario: GraphicsLib map survives even without base-sprite reference
 - **WHEN** a mod's GraphicsLib CSV declares `graphics/ships/foo_normal.png` as a Normal map, that file exists on disk, and no `.ship` or `.csv` in the mod references `graphics/ships/foo.png`
-- **THEN** `ReferencedAssetsSelector` SHALL return `foo_normal.png` with provenance `referenced` and `graphicsLibType = MapType.Normal`
+- **THEN** `ReferencedAssetsSelector` SHALL return `foo_normal.png` marked `referenced` and `graphicsLibType = MapType.Normal`
 
 #### Scenario: JAR string literal path is treated as a reference
 - **WHEN** a mod contains a `.jar` file at any path (for example `plugin.jar` at the mod root, or under a custom `bin/` folder) whose class constant pool includes the literal string `graphics/portraits/my_portrait.png`, and that file exists on disk
-- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/portraits/my_portrait.png` with provenance `referenced`
+- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/portraits/my_portrait.png` marked `referenced`
 
 #### Scenario: Loose .java source literal path is treated as a reference
 - **WHEN** a mod ships an unbuilt `.java` source file at any path that contains a double-quoted string literal `"graphics/hullmods/my_hullmod.png"`, and that file exists on disk
-- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/hullmods/my_hullmod.png` with provenance `referenced`
+- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/hullmods/my_hullmod.png` marked `referenced`
 
 #### Scenario: Directory-prefix literal references every image in the directory
 - **WHEN** a `.jar` constant pool or a `.java` source literal contains `graphics/portraits/` (a directory prefix ending in `/` that starts with a known resource root)
@@ -149,7 +149,7 @@ The VRAM estimator SHALL cache the most recent scan result per selector id withi
 
 ### Requirement: VRAM estimator UI surfaces both buckets in reference mode
 
-The VRAM estimator page SHALL display a selector dropdown on its toolbar and SHALL render per-mod totals according to the active selector's output shape: a single total in folder-scan mode, and separate `Referenced` and `Unreferenced` totals in reference mode. The unreferenced figure SHALL be styled as advisory (secondary emphasis) so users understand it is an imprecision envelope, not an authoritative count.
+The VRAM estimator page SHALL display a selector dropdown on its toolbar and SHALL render per-mod totals according to the active selector's output format: a single total in folder-scan mode, and separate `Referenced` and `Unreferenced` totals in reference mode. The unreferenced figure SHALL be styled as advisory (secondary emphasis) so users understand it is an imprecision envelope, not an authoritative count.
 
 #### Scenario: Dropdown lists the registered selectors
 - **WHEN** the VRAM estimator page renders
@@ -179,7 +179,7 @@ Each reference source inside `ReferencedAssetsSelector` SHALL implement a common
 - `suppressUnreferenced: bool` — when true, the selector emits only referenced assets and the resulting `VramMod.unreferencedImages` is null.
 - `trackAttribution: bool` — when true, each `SelectedAsset` carries a `referencedBy` list of parser ids that flagged the path.
 
-Unknown parser ids in `enabledParserIds` SHALL be ignored silently. When `enabledParserIds` is empty, the selector SHALL produce zero references (every on-disk image is unreferenced unless `suppressUnreferenced` is also true).
+Unknown parser ids in `enabledParserIds` SHALL be ignored. When `enabledParserIds` is empty, the selector SHALL produce zero references (every on-disk image is unreferenced unless `suppressUnreferenced` is also true).
 
 #### Scenario: Disabling a parser removes its contributions
 - **WHEN** `enabledParserIds` does not include `"jar-strings"`
@@ -187,7 +187,7 @@ Unknown parser ids in `enabledParserIds` SHALL be ignored silently. When `enable
 
 #### Scenario: suppressUnreferenced produces folder-scan-shaped output
 - **WHEN** `suppressUnreferenced == true` and a scan runs under `ReferencedAssetsSelector`
-- **THEN** every resulting `VramMod` SHALL have `unreferencedImages == null`, matching the output shape of `FolderScanSelector`, so UI and aggregate helpers treat the result as a single-bucket total
+- **THEN** every resulting `VramMod` SHALL have `unreferencedImages == null`, matching the output format of `FolderScanSelector`, so UI and aggregate helpers treat the result as a single-bucket total
 
 #### Scenario: Attribution is populated only when tracking is on
 - **WHEN** a scan runs with `trackAttribution == true` and the path `graphics/foo.png` is flagged by both `ship-data-csv` and `jar-strings`
@@ -195,7 +195,7 @@ Unknown parser ids in `enabledParserIds` SHALL be ignored silently. When `enable
 
 #### Scenario: Attribution is null when tracking is off
 - **WHEN** a scan runs with `trackAttribution == false`
-- **THEN** every `SelectedAsset.referencedBy` SHALL be null, and the selector SHALL NOT allocate attribution bookkeeping data structures
+- **THEN** every `SelectedAsset.referencedBy` SHALL be null, and the selector SHALL NOT allocate data structures for tracking which parser referenced a file
 
 #### Scenario: Config changes invalidate only the selector's cache
 - **WHEN** the user changes any field of `ReferencedAssetsSelectorConfig`
@@ -237,19 +237,19 @@ The "About VRAM Estimator" explanation dialog SHALL describe the available selec
 
 `ReferencedAssetsSelector` SHALL include a reference parser that walks every JSON file under `data/config/` in the mod (at any depth, including nested subdirectories) EXCEPT `data/config/settings.json`, and emits every string value that looks like an image path. A string SHALL be considered path-shaped if, after normalization via `PathNormalizer`, it either (a) ends in a known image extension (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`), or (b) starts with `graphics/`. Non-path-shaped strings (ids, plugin class names, tag lists, descriptive text) SHALL NOT be emitted.
 
-The parser SHALL tolerate Starsector's permissive JSON dialect: `#` line comments (in addition to the already-supported `//` and `/* */`) SHALL be stripped before parsing via an opt-in flag on the shared `stripJsonComments` utility, and when strict `json.decode` fails the parser SHALL fall back to extracting quoted string literals from the comment-stripped text via regex. The path-shape filter SHALL apply uniformly to both strict-parse and fallback outputs.
+The parser SHALL tolerate Starsector's permissive JSON dialect: `#` line comments (in addition to the already-supported `//` and `/* */`) SHALL be stripped before parsing via an opt-in flag on the shared `stripJsonComments` utility, and when strict `json.decode` fails the parser SHALL fall back to extracting quoted string literals from the comment-stripped text via regex. The path filter SHALL apply uniformly to both strict-parse and fallback outputs.
 
 #### Scenario: Icon path in a nested custom-entities JSON is referenced
 - **WHEN** a mod contains `data/config/custom_entities.json` with an entry whose `"icon"` value is `"graphics/icons/warning_beacon.png"`, and that file exists on disk
-- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/icons/warning_beacon.png` with provenance `referenced` and attribution including the `data-config-json` parser id
+- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/icons/warning_beacon.png` marked `referenced` and attribution including the `data-config-json` parser id
 
 #### Scenario: Planet texture in planets.json is referenced
 - **WHEN** a mod contains `data/config/planets.json` with a planet definition whose `"texture"` value is `"graphics/planets/star_white.jpg"`, and that file exists on disk
-- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/planets/star_white.jpg` with provenance `referenced`
+- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/planets/star_white.jpg` marked `referenced`
 
 #### Scenario: Nested subdirectory JSON is parsed
 - **WHEN** a mod contains `data/config/exerelinFactionConfig/rat_exotech.json` whose content references `"graphics/factions/exotech_logo.png"` under any key, and that file exists on disk
-- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/factions/exotech_logo.png` with provenance `referenced`
+- **THEN** `ReferencedAssetsSelector` SHALL return `graphics/factions/exotech_logo.png` marked `referenced`
 
 #### Scenario: Non-path strings are not emitted
 - **WHEN** a `data/config/*.json` file contains string values such as `"TERRAIN_7"`, `"assortment_of_things.abyss.entities.hyper.AbyssalFracture"`, `"has_interaction_dialog"`, or `"Fracture"`
@@ -265,7 +265,7 @@ The parser SHALL tolerate Starsector's permissive JSON dialect: `#` line comment
 
 #### Scenario: Malformed JSON falls back to regex extraction
 - **WHEN** a `data/config/*.json` file fails strict `json.decode` after comment stripping (for example, a trailing comma or an unquoted key)
-- **THEN** the parser SHALL fall back to a regex-based quoted-string extractor over the comment-stripped text and apply the same path-shape filter to its output
+- **THEN** the parser SHALL fall back to a regex-based quoted-string extractor over the comment-stripped text and apply the same path filter to its output
 
 #### Scenario: File read or parse failures are non-fatal
 - **WHEN** a `data/config/*.json` file cannot be read from disk or both strict and fallback extraction fail
@@ -297,7 +297,7 @@ The shared `stripJsonComments` utility SHALL accept a new optional parameter tha
 
 ### Requirement: VRAM cache is persisted in msgpack format
 
-The VRAM estimator SHALL persist its scan-result cache (the full `VramEstimatorManagerState`) to disk in msgpack format under the filename `TriOS-VRAM_CheckerCache.mp`, located in the TriOS cache directory. The serialized payload SHALL be produced by the same `toMap` function used for JSON serialization, so switching the on-disk format SHALL NOT change the logical cache shape or which fields round-trip.
+The VRAM estimator SHALL persist its scan-result cache (the full `VramEstimatorManagerState`) to disk in msgpack format under the filename `TriOS-VRAM_CheckerCache.mp`, located in the TriOS cache directory. The serialized payload SHALL be produced by the same `toMap` function used for JSON serialization, so switching the on-disk format SHALL NOT change the logical cache format or which fields round-trip.
 
 #### Scenario: Cache is written as msgpack on scan completion
 - **WHEN** a VRAM scan completes and the estimator schedules a cache write
@@ -415,7 +415,7 @@ Selectors SHALL be reconstructable inside a worker from a `(selectorId, selector
 
 ### Requirement: Progress and cancellation flow correctly through isolate boundaries
 
-In multithreaded mode, the estimator SHALL deliver `onModStart`, `onFileProgress`, and `modProgressOut` callbacks to the main isolate with the same shape and cardinality as the single-threaded path: `onModStart` fires exactly once per mod, `onFileProgress` fires at least once with `(0, total, null)` at the start of each mod and once per completed asset thereafter, and `modProgressOut` fires exactly once per mod with the final `VramMod` result. Per-asset progress SHALL be delivered via `AsyncTaskChannel`. The main isolate SHALL invoke the callbacks on itself, preserving the existing Riverpod buffering and flushing behavior.
+In multithreaded mode, the estimator SHALL deliver `onModStart`, `onFileProgress`, and `modProgressOut` callbacks to the main isolate with the same format and cardinality as the single-threaded path: `onModStart` fires exactly once per mod, `onFileProgress` fires at least once with `(0, total, null)` at the start of each mod and once per completed asset thereafter, and `modProgressOut` fires exactly once per mod with the final `VramMod` result. Per-asset progress SHALL be delivered via `AsyncTaskChannel`. The main isolate SHALL invoke the callbacks on itself, preserving the existing Riverpod buffering and flushing behavior.
 
 The `isCancelled()` predicate SHALL be honored at two points: (a) before each task is dispatched to the executor (no further tasks submitted after cancel), and (b) inside the worker via a channel cancel-message poll at the same phase boundaries the single-threaded path already checks (`isCancelled()` between enumeration, GraphicsLib parse, selector invocation, and header reads).
 
@@ -512,7 +512,7 @@ For every mod whose scan succeeded prior to the move from `package:image` to per
 - **WHEN** a fixture file is identified during testing where the new header reader produces a different `(width, height, bitDepth, numChannels)` tuple than the pre-change `package:image` decode produced
 - **THEN** the fixture's `ModImageView.bytesUsed` SHALL be equal under both tuples, AND the deviation SHALL be documented in a code comment on the relevant test case citing the format-spec section that justifies it
 
-### Requirement: ImageHeader retains its existing shape and semantics
+### Requirement: ImageHeader retains its existing fields and meaning
 
 The `ImageHeader` class SHALL retain its four fields (`width`, `height`, `bitDepth`, `numChannels`) and their existing semantics for VRAM byte calculation. The class SHALL continue to be the single value returned by every header reader. The header readers SHALL populate every field; no field SHALL be left at a sentinel value.
 

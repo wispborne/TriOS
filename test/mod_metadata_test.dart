@@ -175,7 +175,7 @@ void main() {
     });
 
     test('shows the update once the remote version changes', () {
-      // This is the whole point: the mute lifts on its own when the mod author
+      // The mute lifts on its own when the mod author
       // publishes a different version.
       final metadata = ModMetadata(firstSeen: 1, mutedUpdateVersion: '1.5.0');
 

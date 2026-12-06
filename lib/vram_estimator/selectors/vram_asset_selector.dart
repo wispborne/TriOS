@@ -60,7 +60,7 @@ class VramSelectorContext {
 
 /// Decides which image files a mod contributes to its VRAM estimate.
 ///
-/// Selectors are the one pluggable seam in the VRAM checker pipeline. The
+/// Selectors are the only part of the VRAM checker that can be swapped. The
 /// rest of the pipeline — header reading, POT math, background dedupe,
 /// GraphicsLib display-time filtering — is shared across all selectors.
 abstract class VramAssetSelector {

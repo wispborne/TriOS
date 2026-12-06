@@ -40,7 +40,7 @@ abstract class ReferenceParser {
 
 /// Insert every path in [paths] into [refs], associating each with
 /// [source] (if non-empty). Parsers call this from their collect loops
-/// so the map-vs-set bookkeeping doesn't pollute the scan logic.
+/// so the map-vs-set handling stays out of the scan code.
 void addRefsWithSource(
   Map<String, Set<String>> refs,
   Iterable<String> paths,

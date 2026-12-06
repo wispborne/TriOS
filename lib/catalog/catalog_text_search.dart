@@ -162,7 +162,7 @@ class CatalogSearchTerm {
   int get cost => kind.cost;
 }
 
-/// Everything worked out for a mod, kept so it is done once per mod.
+/// Everything calculated for a mod, kept so it is done once per mod.
 class CatalogSearchFacts {
   /// Every fact, cleaned up. When two facts clean to the same text, the
   /// cheaper one is kept.
@@ -327,7 +327,7 @@ int _scoreTerm(CatalogSearchTerm fact, String wanted) {
 }
 
 /// A run of word starts scores below any match on the name's own words, so a
-/// mod whose name really holds the letters always comes first.
+/// mod whose name really has the letters always comes first.
 const _wordStartsScore = 45;
 
 /// A close spelling of a name scores below every exact match on a name or a
@@ -537,7 +537,7 @@ class PhrasePiece extends SearchPiece {
   const PhrasePiece(this.value, {required super.leaveOut});
 }
 
-/// `field:value`: matches when one of the field's values holds [value].
+/// `field:value`: matches when one of the field's values contains [value].
 class FieldPiece extends SearchPiece {
   final CatalogFieldValues field;
   final String value;

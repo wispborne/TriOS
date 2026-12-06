@@ -153,7 +153,7 @@ A shared widget (`FilterGridPersistButton`) SHALL provide the lock toggle. It MU
 
 The settings model SHALL hold `persistedFilterGroups` as a map of `(pageId::scopeId::filterGroupId) → PersistedFilterGroup`. The `PersistedFilterGroup` envelope's `selections` field MUST be typed as `Map<String, Object?>` to accommodate both tri-state chip selections (`bool?` values) and heterogeneous composite-group field values (`bool`, `String` enum names, etc.). The schema version MUST be 2.
 
-On load, entries whose `schemaVersion` is missing or less than 2 SHALL be silently dropped (the v1 schema was unreleased, so no migration is required).
+On load, entries whose `schemaVersion` is missing or less than 2 SHALL be dropped (the v1 schema was unreleased, so no migration is required).
 
 #### Scenario: Widened selections envelope round-trips composite entries
 
@@ -172,5 +172,5 @@ On load, entries whose `schemaVersion` is missing or less than 2 SHALL be silent
 
 - **GIVEN** an on-disk settings file containing a `PersistedFilterGroup` without `schemaVersion` set to 2
 - **WHEN** settings load
-- **THEN** that entry is silently discarded
+- **THEN** that entry is discarded
 - **AND** no error or log-level-higher-than-info is emitted (v1 was pre-release)

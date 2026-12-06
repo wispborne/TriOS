@@ -10,7 +10,7 @@
 /// repeating vocabulary. Do not put anything unique through it.
 ///
 /// The lists handed back are unmodifiable. Sharing only works if nobody
-/// changes one, and an unmodifiable list says so loudly instead of quietly
+/// changes one, and an unmodifiable list throws an error instead of
 /// changing every item that shares it.
 final Map<String, List<String>> _pool = {};
 

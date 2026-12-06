@@ -198,9 +198,9 @@ typedef CleanedNumbers = ({
 /// Blanks out values that should have been numbers but aren't, and explains
 /// each one.
 ///
-/// The game does the same thing quietly. It reads every number in
+/// The game does the same thing without a warning. It reads every number in
 /// `weapon_data.csv` and `ship_data.csv` with `optDouble`/`optInt`, which fall
-/// back to a default when the cell holds something like `DS` or `0.0.05`.
+/// back to a default when the cell has something like `DS` or `0.0.05`.
 /// dart_mappable throws instead, which would drop a whole weapon or ship over
 /// one bad cell. This keeps the item and leaves the one stat blank.
 ///

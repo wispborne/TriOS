@@ -60,7 +60,7 @@ The gap that used to be here is closed: the class that holds the per-path source
 - A list whose **first** entry is exactly `core_clearArray` (case-sensitive) clears the base list first, then appends the incoming entries. Only index 0 is checked. The game leaves the marker itself in the merged list; TriOS strips it before display, which is a deliberate difference — see R7.
 - A list replaces whole instead of appending when the **base** list (after any clear) has exactly 4 entries **and** its key name contains `color` or `button`, matched case-insensitively. The 4-entry condition gates both words. This is the game's general rule — there is no fixed list of key names.
 - A list whose key name **starts with** `music_`, matched case-insensitively, also replaces whole instead of appending — at any length; the 4-entry condition does not apply to it. This is the same line of game code as the colour rule, and it is easy to drop because the name check is a prefix, not a contains. (A key named plain `music` does not match — the underscore is part of the prefix.)
-- When a mod's copy holds a list or an object where the base holds a different shape, the game stops with a fatal "must be a JSON array / object" error. TriOS logs a warning naming the key, skips that key, and keeps the base value — see R7.
+- When a mod's copy has a list or an object where the base has a different type, the game stops with a fatal "must be a JSON array / object" error. TriOS logs a warning naming the key, skips that key, and keeps the base value — see R7.
 - Nested objects recurse with the same rules.
 
 #### Scenario: The alphabetically last mod wins a side-file value
@@ -97,9 +97,9 @@ The gap that used to be here is closed: the class that holds the per-path source
 - The winner of a CSV row (R2) and the source of a side file (R3) are decided separately.
 - A CSV row from one mod MUST be able to pair with a side file from a different mod.
 - A CSV row whose side file is missing from every source MUST still produce an item, with the side file's fields left empty. It MUST NOT be dropped.
-- Keeping that row is a deliberate difference from the game, which logs a warning and drops the row — the item silently never exists in game. A viewer should show the broken row and warn, not hide it — and the warning doubles as notice that the item will be missing in the game too. (Weapons already behave this way in TriOS today; ships currently drop the row, which happens to match the game.)
+- Keeping that row is a deliberate difference from the game, which logs a warning and drops the row — the item never exists in game, with no message. A viewer should show the broken row and warn, not hide it — and the warning doubles as notice that the item will be missing in the game too. (Weapons already behave this way in TriOS today; ships currently drop the row, which happens to match the game.)
 - The reverse case matches the game: a side file whose id never appears in the CSV produces no item. The game logs an error and removes such specs from its store; TriOS logs a warning and skips them.
-- Side files merge by relative path. When two merged files declare the same item id, the **first** file wins and the second is skipped — the game guards its spec store with a "does this id already exist" check and silently ignores the loser.
+- Side files merge by relative path. When two merged files declare the same item id, the **first** file wins and the second is skipped — the game guards its spec store with a "does this id already exist" check and ignores the loser.
 - Which file is "first" is only partly luck. The game's walk visits sources in R1 order, so a clashing file in a higher-priority mod always loads before one in a lower-priority mod — that half is deterministic. Only *within* one folder is the listing unsorted, so two clashing files inside the same source resolve by chance.
 - TriOS SHALL resolve clashes the same way: by source order first, matching the game exactly. Only when both files come from the same source — where the game's own answer is luck — does TriOS pick the alphabetically first path, so the result is at least the same every run. A warning names both files either way.
 
@@ -168,10 +168,10 @@ The gap that used to be here is closed: the class that holds the per-path source
 
 Every difference below is a choice, not a gap. Each exists because TriOS is a viewer and the game is a game. Anything not listed here is meant to match the game exactly.
 
-- **A missing side file does not remove the item.** The game logs a warning and drops a `ship_data.csv` row that has no `.ship` file anywhere — the ship silently never exists. TriOS shows the row with no hull geometry and warns, so the user can see the broken setup instead of guessing why the item is missing in game (R4).
+- **A missing side file does not remove the item.** The game logs a warning and drops a `ship_data.csv` row that has no `.ship` file anywhere — the ship never exists, with no message. TriOS shows the row with no hull geometry and warns, so the user can see the broken setup instead of guessing why the item is missing in game (R4).
 - **The `core_clearArray` marker is hidden.** The game leaves the literal string in the merged list, so consumers see it as an entry. TriOS strips it before display, because showing a ship called `core_clearArray` in a faction's fleet is nonsense.
 - **Clashing ids inside one mod resolve the same way every run.** Between mods the game is already deterministic — the higher-priority source's file wins — and TriOS matches it (R4). Only within a single folder is the game's walk unsorted; there TriOS picks the alphabetically first path instead of leaving it to filesystem luck.
 - **Identical sort names tie-break by mod id.** The game keeps its enabled-mods order for ties, which TriOS cannot reliably reproduce (R1).
 - **Duplicate keys inside one file are a warning, not a crash** (R2).
-- **A wrong value shape is a warning, not a crash.** When a mod's JSON supplies a list or object where the base holds a different shape, the game stops with a fatal error. TriOS logs a warning, skips that key, and keeps the base value (R3).
+- **A value of the wrong type is a warning, not a crash.** When a mod's JSON supplies a list or object where the base has a different type, the game stops with a fatal error. TriOS logs a warning, skips that key, and keeps the base value (R3).
 - **Row order is not reproduced.** The game moves vanilla's surviving rows to the front of some spreadsheets, which matters for order-sensitive data it reads at runtime. TriOS sorts its own lists for display and does not attempt to reproduce this. It affects nothing TriOS shows.

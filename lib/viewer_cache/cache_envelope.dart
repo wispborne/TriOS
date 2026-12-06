@@ -5,7 +5,8 @@ import 'package:trios/utils/logging.dart';
 import 'package:trios/viewer_cache/cache_fingerprint.dart';
 
 /// Wrapper written to every cache file. Pairs an opaque domain payload with
-/// metadata needed for schema-versioning and self-healing on load.
+/// metadata needed for schema-versioning and for throwing out a bad cache on
+/// load.
 class CacheEnvelope {
   final int schemaVersion;
   final String smolId;

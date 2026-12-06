@@ -136,7 +136,7 @@ String? _firstKeyOf(dynamic value) {
 }
 
 /// Weights in these files are numbers, but a stray quoted number or a Java
-/// suffix (`1f`, parsed to the string "1f") shouldn't silently drop an entry.
+/// suffix (`1f`, parsed to the string "1f") shouldn't drop an entry.
 double? toDoubleOrNull(dynamic value) {
   if (value is num) return value.toDouble();
   if (value is String) return value.toDoubleOrNullAllowingJavaSuffix();

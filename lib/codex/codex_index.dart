@@ -25,7 +25,7 @@ const String codexVanillaModId = '__vanilla__';
 
 /// Page-wide settings that filter the whole index. Shared across categories and
 /// never captured in history snapshots (design 6b): going back should never
-/// silently re-show hidden content.
+/// show hidden content again without a warning.
 class CodexStandingFilters {
   /// Uses the ships' three-level enum; the two-level weapon/hullmod checks map
   /// onto it (none = hide, slight/all = show).

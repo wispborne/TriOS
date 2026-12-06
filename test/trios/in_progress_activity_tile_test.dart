@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Queued'), findsOneWidget);
   });
 
-  testWidgets('working out the file behind the link says so', (tester) async {
+  testWidgets('looking up the file behind the link says so', (tester) async {
     await showRow(tester, download(DownloadStatus.retrievingFileInfo));
     expect(find.text('Retrieving file info...'), findsOneWidget);
   });

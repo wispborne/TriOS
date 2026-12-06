@@ -74,7 +74,7 @@ abstract class WispGridGroup<T extends WispGridItem> {
   /// [droppedItemKeys] are the keys of the dragged WispGridItems.
   /// [targetGroupItems] are the items currently in the target group.
   /// [groupSortValue] identifies the target group. An item in several groups
-  /// can't be used to work out which group it was dropped on.
+  /// can't be used to tell which group it was dropped on.
   void onItemsDropped(
     List<String> droppedItemKeys,
     List<T> targetGroupItems,

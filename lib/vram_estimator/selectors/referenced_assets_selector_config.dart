@@ -7,7 +7,7 @@ part 'referenced_assets_selector_config.mapper.dart';
 @MappableClass()
 class ReferencedAssetsSelectorConfig
     with ReferencedAssetsSelectorConfigMappable {
-  /// Parser ids currently enabled. Unknown ids are ignored silently at
+  /// Parser ids currently enabled. Unknown ids are ignored at
   /// scan time; an empty set is legal (produces zero references).
   final Set<String> enabledParserIds;
 

@@ -654,7 +654,7 @@ class PortraitsPageController extends Notifier<PortraitsPageState>
           .toList();
     }
 
-    // Convert back to the original ({image, variant}) tuple shape.
+    // Convert back to the original ({image, variant}) tuple.
     var images = items
         .map<PortraitEntry>(
           (item) => (image: item.portrait, variant: item.variant),

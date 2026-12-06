@@ -55,7 +55,7 @@ class FactionKnowledge {
       : null;
 }
 
-/// Works out which factions know each of [items]. A faction knows an item if
+/// Finds which factions know each of [items]. A faction knows an item if
 /// it lists the item's id, or lists any of the item's tags.
 FactionKnowledge buildFactionKnowledge<T>({
   required List<Faction> factions,

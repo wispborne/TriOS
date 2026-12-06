@@ -42,7 +42,7 @@ class FinderCriteria with FinderCriteriaMappable {
   /// Range in light-years for the landmark-nearby checks.
   final double nearbyRangeLy;
 
-  /// Raw modded/uncurated condition id → must-have toggle. The escape hatch.
+  /// Raw modded/uncurated condition id → must-have toggle. The catch-all for conditions not listed elsewhere.
   final Map<String, bool> otherConditionToggles;
 
   /// Optional hard cutoff on distance from the core (light-years). Null = none.

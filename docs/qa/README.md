@@ -78,7 +78,7 @@ Some areas show data that TriOS downloads, such as the mod catalog. That data ch
 4. Do the `live` checks in a live session: `smoke.sh live <sandbox>`.
 5. Ask the user before any `needs go-ahead` check. Skip the ones they decline, and say so in the report.
 6. Write `docs/qa/runs/<date>-<area>.md` from the template below.
-7. Update the plan: add checks for anything new you had to work out, and fix checks that no longer match the app.
+7. Update the plan: add checks for anything new you had to figure out, and fix checks that no longer match the app.
 8. Stop the live session and destroy the sandbox.
 
 After a change to one part of an area, run the scripted test and the `live` checks for that part. A run report is only needed for a full pass.

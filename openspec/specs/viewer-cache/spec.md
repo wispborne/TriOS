@@ -49,7 +49,7 @@ Yields during Phase 2 SHALL be throttled to at most once per 500ms, with a guara
 
 - **GIVEN** cache files exist for every enabled variant
 - **WHEN** the user opens a viewer for the first time after app launch
-- **THEN** the first yield is derived entirely from cache reads and arrives before any disk parsing has begun
+- **THEN** the first yield comes entirely from cache reads and arrives before any disk parsing has begun
 - **AND** Phase 2 begins after the first yield, not before
 
 #### Scenario: Cold cache degrades to today's behavior

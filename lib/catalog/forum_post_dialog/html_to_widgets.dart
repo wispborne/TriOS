@@ -12,7 +12,7 @@ import 'package:trios/widgets/moving_tooltip.dart';
 /// against the current theme. Designed for SMF BBC-output (fractalsoftworks
 /// forum).
 ///
-/// Unsupported tags degrade gracefully to their text content. `<script>` and
+/// Unsupported tags are shown as their plain text. `<script>` and
 /// `<style>` are dropped entirely. Empty / malformed input returns `[]`.
 ///
 /// [onImageTap] gets a picture's full address when a picture outside a link

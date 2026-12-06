@@ -16,7 +16,7 @@ import 'package:trios/vram_estimator/selectors/vram_asset_selector.dart';
 /// A cell qualifies as a reference if, after `PathNormalizer.normalize`,
 /// it either ends in a known image extension or starts with `graphics/`.
 /// The filter drops ids, display names, tag lists, and other non-path
-/// cells reliably (same shape as [DataConfigJsonReferences]).
+/// cells reliably (same filter as [DataConfigJsonReferences]).
 class DataCsvReferences extends ReferenceParser {
   @override
   String get id => 'data-csv';

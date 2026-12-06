@@ -103,7 +103,7 @@ class SingleInstanceManager {
       if (file.existsSync() && file.readAsStringSync() == record) return false;
       file.writeAsStringSync(record);
     } catch (e) {
-      // Couldn't tell; handle the link rather than silently swallowing it.
+      // Couldn't tell; handle the link rather than ignoring it.
       Fimber.w('Error recording handled launch deep link: $e');
     }
     return true;
@@ -166,7 +166,7 @@ class SingleInstanceManager {
 
   /// Read-only liveness check for [processId]. On any failure to determine,
   /// returns `false` (treat as not running) so a link is handled rather than
-  /// silently swallowed.
+  /// ignored.
   static bool isProcessAlive(int processId) {
     try {
       // Match the PID *and* our own executable name, so a PID recycled by an

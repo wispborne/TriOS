@@ -288,7 +288,7 @@ class RoleWeightResult {
   const RoleWeightResult({required this.entries, required this.skippedEntries});
 }
 
-/// Everything the pipeline needs to know about one faction, worked out once.
+/// Everything the pipeline needs to know about one faction, calculated once.
 ///
 /// None of this depends on the role, but the pipeline runs eleven times per
 /// faction just to fill in the summaries. Building these eight collections

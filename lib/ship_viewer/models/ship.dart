@@ -132,7 +132,7 @@ class Ship with ShipMappable implements WispGridItem {
   final String? spriteName;
 
   /// Resolved absolute path to the ship sprite image.
-  /// Derived from [spriteName] at parse time by [ship_manager.dart].
+  /// Found from [spriteName] at parse time by [ship_manager.dart].
   final String? spriteFile;
 
   final String? style;

@@ -30,7 +30,7 @@ typedef VramScanResult = ({Map<String, int> assets, int total});
 /// The scan is limited to these because on Linux the core directory *is* the
 /// game folder, so walking all of it would count every installed mod, every
 /// screenshot and every save as vanilla art. On Windows and macOS the core
-/// directory holds no art outside these two anyway.
+/// directory has no art outside these two anyway.
 const _vanillaAssetFolderNames = ['graphics', 'data'];
 
 /// Enumerates the image files in [coreDir]'s graphics and data folders, reads

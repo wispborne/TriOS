@@ -165,7 +165,7 @@ class _Tokener {
   /// Java builds this up character by character. Here the common case — no
   /// backslash anywhere — is one substring instead.
   ///
-  /// The scan itself skips [next]'s bookkeeping: none of the characters it
+  /// The scan itself skips [next]'s position tracking: none of the characters it
   /// passes over can be a line break (one would end the scan), so reading them
   /// only moves [_character] along. The position fields end up exactly where a
   /// [next]-per-character loop would leave them, in every case — that matters
@@ -196,7 +196,7 @@ class _Tokener {
 
     // A backslash, a line break, an embedded NUL, or the end of the text.
     // Settle up for the characters scanned so far, then take the last step
-    // through [next] so the bookkeeping for it stays in one place.
+    // through [next] so the position tracking for it stays in one place.
     _character += i - start;
     _index = i;
     if (i > start) _previous = text.codeUnitAt(i - 1);

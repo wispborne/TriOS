@@ -72,7 +72,7 @@ The renderer SHALL handle the SMF BBC element subset actually produced in `forum
   - `<img class="bbc_img" src="...">` — rendered as `Image.network` inside a bounded box; relative URLs resolved against the supplied `baseUrl`; load errors show a placeholder; standalone images (not inside a link) are clickable to toggle between constrained and full 1:1 size with horizontal scroll; SVG URLs show a styled badge placeholder with alt text
 - **Spoiler blocks** (`<div class="sp-wrap">` containing `<div class="sp-head">` and `<div class="sp-body">`) render as a collapsible widget that starts collapsed when the body has class `folded`
 - **Iframes** (`<iframe src="...">`) render as a tappable placeholder that calls `onLinkTap(src)` — no embedded player
-- **Unsupported tags** degrade gracefully: their text content is preserved, their structure is dropped. `<script>` and `<style>` tags SHALL be dropped entirely (tag and text content).
+- **Unsupported tags** fall back to text: their text content is preserved, their structure is dropped. `<script>` and `<style>` tags SHALL be dropped entirely (tag and text content).
 
 #### Scenario: Render paragraphs and inline formatting
 - **WHEN** the input HTML contains `<p>Hello <strong>world</strong></p><p>Second</p>`

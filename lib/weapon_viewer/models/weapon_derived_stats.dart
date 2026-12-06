@@ -8,9 +8,9 @@ import 'package:trios/weapon_viewer/models/weapon.dart';
 /// transliterated from the game's `WeaponSpreadsheetLoader` (the class that
 /// fills in `WeaponAPI.DerivedWeaponStatsAPI`).
 ///
-/// The layout deliberately copies the game's: one branch per shape of weapon
+/// The layout deliberately copies the game's: one branch per type of weapon
 /// — burst beam, continuous beam, projectile — each computing every stat top
-/// to bottom. Keeping the same shape makes TriOS's math cheap to diff against
+/// to bottom. Keeping the same layout makes TriOS's math cheap to diff against
 /// the decompiled game code when hunting for gaps, so favor faithfulness to
 /// the game's structure over abstraction when changing this file.
 class WeaponDerivedStats {

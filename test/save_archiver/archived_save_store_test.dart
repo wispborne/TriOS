@@ -132,7 +132,7 @@ void main() {
       expect(await readArchivedSaveMetadata(archive), isNull);
     });
 
-    test('space saved is worked out from the two sizes', () {
+    test('space saved is calculated from the two sizes', () {
       final info = ArchivedSave(
         saveFolderName: 'save_Wisp_1',
         originalSizeInBytes: 1000,

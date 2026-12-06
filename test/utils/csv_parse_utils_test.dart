@@ -86,7 +86,7 @@ void main() {
     test(
       'commented row containing multi-line quoted field is dropped entirely',
       () {
-        // Mirrors the HMI Point Defense Integration shape from hull_mods.csv.
+        // Mirrors the HMI Point Defense Integration row from hull_mods.csv.
         const input =
             'name,id,desc\n'
             'Integrated Point Defense AI,pointdefenseai,"ignores flares"\n'

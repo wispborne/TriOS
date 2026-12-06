@@ -188,7 +188,7 @@ class Constants {
   ];
 
   /// Extra search names for catalog mods, keyed by catalog mod id. Only names
-  /// that can't be worked out from the title or found in the author's post.
+  /// that can't be guessed from the title or found in the author's post.
   /// Copied from Starmodder's `site/nicknames.js`.
   static const catalogNicknames = <String, List<String>>{
     // Starsector+ was "SS+", and SSP is how people still write it.
@@ -196,7 +196,7 @@ class Constants {
     // BRDY is the mod's own prefix, and its fork kept it.
     'blackrock-drive-yards': ['brdy'],
     'blackrock-drive-yards-2': ['brdy'],
-    // The rules find "armaa", but Project MISTRAL's own name holds the word
+    // The rules find "armaa", but Project MISTRAL's own name has the word
     // "ArmaA" and would come first.
     'arma-armatura': ['armaa'],
   };

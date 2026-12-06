@@ -576,7 +576,7 @@ class SevenZip implements ArchiveInterface {
     return results;
   }
 
-  /// Works out whether every entry stays at the same path below one folder,
+  /// Checks whether every entry stays at the same path below one folder,
   /// with only that folder changing name or place.
   ///
   /// Returns that folder's path in the archive and its new path in the
@@ -635,7 +635,7 @@ class SevenZip implements ArchiveInterface {
     if (!await target.exists()) {
       try {
         await target.parent.create(recursive: true);
-        // One rename, however many files the folder holds.
+        // One rename, however many files are in the folder.
         await retryWhileFileBusy(
           () => source.rename(target.path),
           description: "Moving ${source.path} to ${target.path}",
@@ -677,7 +677,7 @@ class SevenZip implements ArchiveInterface {
     Directory target,
     List<String> paths,
   ) async {
-    // Every folder that holds an entry.
+    // Every folder with an entry in it.
     final folders = <String>{};
     for (final path in paths) {
       var folder = p.dirname(path);
@@ -1022,7 +1022,7 @@ class SevenZip implements ArchiveInterface {
       return build('The archive is password-protected.');
     }
 
-    // The rest looks at what the file holds, to say what it is if not an
+    // The rest looks at what is in the file, to say what it is if not an
     // archive. That only applies when 7zip can't open the file. When it
     // opened the archive and failed at something else, such as a damaged file
     // inside it or a folder it can't write to, its own error says what.

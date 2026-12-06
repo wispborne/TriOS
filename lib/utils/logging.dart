@@ -39,7 +39,7 @@ LoggingSettings _loggingSettings = LoggingSettings();
 SendPort? _workerLogForwardPort;
 
 /// Minimum log level to forward from a worker isolate.
-/// Messages below this level are silently dropped. Defaults to debug (500),
+/// Messages below this level are dropped. Defaults to debug (500),
 /// filtering out trace/verbose messages which can be extremely high-volume.
 int _workerLogMinLevel = 500;
 

@@ -18,7 +18,7 @@
 //   fvm flutter test test/benchmark/json_parse_benchmark.dart \
 //     --dart-define=JSON_BENCH_MAX_FILES=5000
 
-// The whole point of this file is to print a report.
+// This file exists to print a report.
 // ignore_for_file: avoid_print
 
 import 'dart:convert';
@@ -51,7 +51,7 @@ const _extensions = {
 };
 
 /// How much work a file needs, judged only from the outside so the report
-/// stays honest no matter how `parseJsonToMap()` is written inside.
+/// stays fair no matter how `parseJsonToMap()` is written inside.
 ///
 /// - [plainJson]: `jsonDecode` reads it as an object with no help.
 /// - [needsRepair]: `jsonDecode` refuses it, but `parseJsonToMap()` copes.
@@ -381,7 +381,7 @@ void _printExamples(String title, List<String> examples) {
   }
 }
 
-/// Works out how much work a file needs, using only `jsonDecode` and the
+/// Measures how much work a file needs, using only `jsonDecode` and the
 /// public `parseJsonToMap()`. Nothing here reaches into how the repair is
 /// done, so this keeps working if the repair is rewritten.
 ParsePath _classify(String text) {

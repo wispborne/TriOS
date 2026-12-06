@@ -908,7 +908,7 @@ class Smoke {
             (within == null || within.contains(item.rect.center)) &&
             (wanted == null || item.text.toLowerCase().contains(wanted)) &&
             (kind == null || item.kind == kind) &&
-            // A button often holds the same text twice, one copy covered.
+            // A button often has the same text twice, one copy covered.
             seen.add(
               '${item.kind} ${item.rect.center.dx.round()} '
               '${item.rect.center.dy.round()} ${item.text}',
@@ -952,7 +952,7 @@ class Smoke {
     try {
       result = tester.hitTestOnBinding(center);
     } catch (_) {
-      // Flutter could not work out what is at that point, which happens
+      // Flutter could not tell what is at that point, which happens
       // once drawing has broken. Listing the item is more use than not.
       return true;
     }

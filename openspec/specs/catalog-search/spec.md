@@ -20,7 +20,7 @@ Letters of every alphabet are kept.
 - **THEN** it cleans to "0.98a ship weapon pack"
 
 ### Requirement: What a mod can be found by
-Each mod SHALL be searchable by a list of facts. Each fact has a cost, which is taken off the score of any match on it. Facts are worked out once per mod and reused.
+Each mod SHALL be searchable by a list of facts. Each fact has a cost, which is taken off the score of any match on it. Facts are calculated once per mod and reused.
 
 | Fact | Cost |
 |---|---|

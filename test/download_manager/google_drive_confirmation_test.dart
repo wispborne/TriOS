@@ -33,7 +33,7 @@ void main() {
 
     expect(result, isNotNull);
     final uri = Uri.parse(result!.url);
-    // The whole point: the `uuid` token the plain confirm link lacked is now present.
+    // The `uuid` token the plain confirm link lacked is now present.
     expect(uri.queryParameters['uuid'], 'the-uuid-token');
     expect(uri.queryParameters['confirm'], 't');
     expect(uri.queryParameters['id'], 'ABC123');

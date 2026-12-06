@@ -456,7 +456,7 @@ void main() {
       expect(music['encounter_hostile'], 'vanilla_battle');
     });
 
-    test('a wrong value shape is skipped and the base value kept', () {
+    test('a value of the wrong type is skipped and the base value kept', () {
       final result = _deep([
         (
           source: _mod('A-mod'),

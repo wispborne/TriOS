@@ -14,7 +14,7 @@ import 'package:trios/viewer_cache/parse_recorder.dart';
 
 /// Pseudo-smolId used for vanilla slices. Vanilla has no ModVariant so we key
 /// its entry in `_slices` with this sentinel. Distinct from the on-disk
-/// `_vanilla.mp` path to keep in-memory bookkeeping independent of file names.
+/// `_vanilla.mp` path so the in-memory keys don't depend on file names.
 const String _kVanillaSliceKey = kVanillaSourceKey;
 
 /// Generic cache-first streaming notifier for viewer lists.
@@ -335,7 +335,7 @@ abstract class CachedStreamListNotifier<T, P> extends StreamNotifier<List<T>> {
     /// Whether the user pressed refresh. Read at the start and cleared only
     /// when this build finishes its full scan — a superseded build must leave
     /// the request in place for the build that replaces it, or the refresh
-    /// silently does nothing.
+    /// does nothing.
     final forceFullParse = _forceFullParse.contains(domain);
 
     /// Whether the fresh scan found anything the cache didn't already have.

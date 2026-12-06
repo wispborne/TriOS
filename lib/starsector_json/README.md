@@ -107,8 +107,8 @@ That 718 ms started as 843 ms; the difference is scan work. The comment
 stripper jumps from `#` to `#` with `indexOf` and strips `\r`s with
 `replaceAll` instead of walking every character, and the parser's three
 per-character loops (whitespace, quoted strings, bare tokens) scan by index
-and settle the line/character bookkeeping in one step. The bookkeeping still
-comes out identical — a full-install comparison against the unoptimized code
+and update the line and character counts in one step. The counts still
+come out identical — a full-install comparison against the unoptimized code
 (every file, parsed whole and cut short, error messages included) found no
 difference.
 
@@ -119,7 +119,7 @@ itself would refuse — mostly a mod shipping `"fleetPoints":,` with no value �
 and 2 are `.idea` schema files that aren't game data.
 
 **Where both read a file but disagree — 2834 files.** Almost all of it is one
-thing: `parseJsonToMap()`'s YAML fallback quietly retypes quoted strings.
+thing: `parseJsonToMap()`'s YAML fallback changes the type of quoted strings without a warning.
 
 | In the file | `parseJsonToMap()` | this, and the game |
 | --- | --- | --- |

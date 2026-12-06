@@ -5,7 +5,7 @@ import 'dart:typed_data';
 /// A `List<double>` keeps a separate sixteen-byte object for every number, plus
 /// a pointer to each. These lists are tiny and there are a great many of them —
 /// two per weapon slot, and a big mod list has well over a hundred thousand
-/// slots — so the bookkeeping costs far more than the numbers do.
+/// slots — so the objects and pointers cost far more than the numbers do.
 ///
 /// [Float64List] holds the numbers themselves with no per-number object, and it
 /// is a `List<double>`, so anything reading one of these carries on unchanged.

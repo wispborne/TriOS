@@ -8,7 +8,7 @@ import 'package:trios/vram_estimator/models/vram_checker_models.dart';
 /// app reports everywhere: the mods' own (non-GraphicsLib) images, the
 /// GraphicsLib contribution, and the vanilla baseline.
 ///
-/// This is the single source of truth shared by the VRAM Estimator page bar,
+/// This is the one calculation shared by the VRAM Estimator page bar,
 /// the scan progress panel cohorts, and (eventually) the Mods page overlay, so
 /// they can't disagree.
 class VramUsageEstimate {

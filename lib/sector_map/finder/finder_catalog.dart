@@ -136,8 +136,8 @@ const Map<String, String> kLandmarkLabels = {
   'inactive_gate': 'Gate',
 };
 
-/// Condition ids/prefixes that are economy/colony bookkeeping, never finder
-/// knobs (kept out of both curated and "Other conditions").
+/// Condition ids/prefixes that only track economy or colony state, never finder
+/// options (kept out of both curated and "Other conditions").
 const List<String> _ignoredConditionPrefixes = [
   'population_',
   'comm_relay',
@@ -157,8 +157,8 @@ bool _isIgnoredCondition(String id) {
   return false;
 }
 
-/// The modded/uncurated escape hatch: every distinct planet condition present in
-/// [sector] that isn't a resource, a curated condition, or ignored bookkeeping.
+/// The catch-all for modded and uncurated conditions: every distinct planet
+/// condition in [sector] that isn't a resource, a curated condition, or ignored.
 /// Sorted for stable UI order.
 List<String> otherConditionIds(Sector sector) {
   final present = <String>{};

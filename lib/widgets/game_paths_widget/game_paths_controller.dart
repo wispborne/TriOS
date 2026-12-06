@@ -25,7 +25,7 @@ class GamePathsSetupState with GamePathsSetupStateMappable {
   final CustomPathFieldState customSavesPathState;
   final CustomPathFieldState customCorePathState;
 
-  /// Whether the custom core folder holds the game's main jar. Only shown as a
+  /// Whether the custom core folder has the game's main jar. Only shown as a
   /// warning; the path is still used.
   final bool customCorePathLooksLikeCore;
 

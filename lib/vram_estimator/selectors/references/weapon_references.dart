@@ -75,7 +75,7 @@ class WeaponReferences extends ReferenceParser {
   /// (`turretSprite`, `spriteName`, ...): beam weapons use `coreTexture`
   /// and `fringeTexture`, charge-up cycles use array-valued keys like
   /// `turretChargeUpSprites`, and new sprite fields appear over time.
-  /// Filtering by shape catches every current and future variant with no
+  /// Filtering by what looks like a path catches every current and future variant with no
   /// maintenance cost, and non-path weapon fields (engine class names,
   /// numeric params, enum tokens) don't pass the filter.
   void _collectPathShapedStrings(

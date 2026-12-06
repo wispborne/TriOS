@@ -203,7 +203,7 @@ class ModImageTable {
 
   /// Converts the columnar data back into a list of maps for JSON serialization.
   ///
-  /// Kept for tests and any other consumer that wants the row shape; the
+  /// Kept for tests and any other consumer that wants the row format; the
   /// serialization hook now uses [toColumnar] to avoid repeating the
   /// field-name keys for every image.
   List<Map<String, dynamic>> toRows() {
@@ -397,7 +397,7 @@ class ModImageView {
 
 /// A custom mapping hook for converting between a [ModImageTable] and its
 /// serialized representation. Encoding emits the columnar form; decoding
-/// accepts either columnar (current) or the legacy list-of-rows shape so
+/// accepts either columnar (current) or the legacy list-of-rows format so
 /// older caches still load.
 class ModImageTableHook extends MappingHook {
   const ModImageTableHook();

@@ -688,7 +688,7 @@ class WeaponsPageController extends Notifier<WeaponsPageState>
         'Spread added per shot',
         (w) => w.spreadPerShot,
       ),
-      // Stats TriOS works out itself, rather than reading from the CSV.
+      // Stats TriOS calculates itself, rather than reading from the CSV.
       // These account for charge-up, burst size and beam behaviour, so they
       // differ from the raw `dps` column for burst beams and multi-shot guns.
       SearchField.numeric(

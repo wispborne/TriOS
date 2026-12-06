@@ -262,7 +262,7 @@ void main() {
       }
     });
 
-    test('the Knights of Ludd entries are the ones we worked out', () {
+    test('the Knights of Ludd entries are the ones we found', () {
       expect(
         paths.forShip('kol_lotus', ['kol_shields']),
         'graphics/kol/fx/kol_shield_fx.png',

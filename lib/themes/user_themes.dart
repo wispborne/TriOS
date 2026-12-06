@@ -181,7 +181,7 @@ class UserThemes {
 //   rainbowAccent     true to draw the rainbow accent bar.
 //   appNameOverride   Renames the app while this theme is active.
 //
-// Leave anything else out and TriOS works it out from primary.
+// Leave anything else out and TriOS picks it based on primary.
 // Press "Reload themes" in Settings after editing.
 
 {

@@ -267,7 +267,7 @@ class SaveArchiver {
       } on UnsupportedSaveContentsException catch (error) {
         return _archiveFailed(
           SaveArchiveFailure.unsupportedFolderContents,
-          'This save folder holds a shortcut or symlink '
+          'This save folder contains a shortcut or symlink '
           '(${error.path}), which cannot be checked against an archive. '
           'Nothing was changed.',
         );
@@ -605,8 +605,8 @@ class SaveArchiver {
       final restoredCount = await _countFiles(target);
       if (restoredCount != fileEntries.length) {
         Fimber.w(
-          'Restored ${target.path} holds $restoredCount files but the archive '
-          'holds ${fileEntries.length}',
+          'Restored ${target.path} has $restoredCount files but the archive '
+          'has ${fileEntries.length}',
         );
         return RestoreSaveOutcome(
           restored: true,
@@ -614,9 +614,9 @@ class SaveArchiver {
           restoredFolder: target,
           failure: SaveArchiveFailure.extractedContentsDoNotMatch,
           message:
-              'The save was restored, but it holds $restoredCount files where '
-              'the archive holds ${fileEntries.length}. The archive was kept — '
-              'check the restored save before removing it.',
+              'The save was restored, but it has $restoredCount files and '
+              'the archive has ${fileEntries.length}. The archive was kept. '
+              'Check the restored save before deleting the archive.',
         );
       }
 
@@ -750,7 +750,7 @@ class SaveArchiver {
     }
   }
 
-  /// Checks that [archiveFile] holds every file in [manifest], under
+  /// Checks that [archiveFile] has every file in [manifest], under
   /// [rootFolderName], at the right size and checksum.
   ///
   /// Returns null when everything matches.
@@ -838,7 +838,7 @@ class SaveArchiver {
     return null;
   }
 
-  /// Checks the unpacked files against what the archive says it holds.
+  /// Checks the unpacked files against what the archive says is in it.
   ///
   /// Returns null on success, otherwise a user-facing error.
   Future<String?> _verifyExtractedMatchesArchive({

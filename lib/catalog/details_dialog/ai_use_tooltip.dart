@@ -176,7 +176,7 @@ String aiUseSentence(CatalogAiUseEntry use) {
   final area = aiUseAreaLabel(use.area);
   final how = _howWords[use.how] ?? ((use.extent?.isNotEmpty ?? false) ? 'AI' : null);
   final words = [?_extentWords[use.extent], ?how];
-  final text = words.isEmpty ? '$area.' : '$area: ${words.join(' ')}';
+  final text = words.isEmpty ? '$area.' : '$area: ${words.join(' ')}.';
   return use.isOptional == true ? '$text Optional.' : text;
 }
 

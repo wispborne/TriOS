@@ -423,7 +423,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                     ),
                                   );
                             },
-                            label: "Rename all mod folders",
+                            label: "Append version to all folder names",
                           ),
                         ),
                         Padding(

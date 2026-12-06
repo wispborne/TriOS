@@ -11,6 +11,9 @@
   - Data warning if .version file says something different than mod_info.json (like the 1.7.0 feature but now works in the other direction).
   - Grid column widths can auto-size now.
   - Notification if a mod updates a new mod (e.g. author changes their mod name and id).
+  - Added "Crew Salary" and "Parts/D-mod" to ship info displays.
+  - Added a "Show original" checkbox for ships modified by [other] mods, to compare with and without their changes.
+  - Added the mod's id to the install dialog when two different mods have the same name.
 - Fixed
   - Vertical alignment of game icon with sidebar layout.
   - Weapons with dual barrels now display stats correctly.
@@ -26,6 +29,21 @@
   - Changelogs now download more efficiently.
   - Ship credit cost column now sorts numbers correctly.
   - Mod category menu item could only be toggled once.
+  - Ships that were modified by a mod now show under vanilla, not the mod (e.g. Afflictor (P)).
+  - "Open with TriOS" on Linux failed without an error when `xdg-utils` or `desktop-file-utils` wasn't installed.
+  - Fixed activating a mod profile leaving a mod disabled when the profile's version of it wasn't installed.
+  - Fixed picking a version from a mod's version menu not showing the Force Version popup.
+  - Mod installation fixes
+    - Fixed a failed update deleting the older copy of a mod, for example when the game had one of its files open.
+    - Fixed installing a mod that was already in the mods folder deleting it.
+    - Fixed two different mods with the same name and version installing into the same folder.
+    - Fixed installing two versions of the same mod at once failing when "Rename all mod folders" is off.
+    - Fixed installing an older version of a mod switching to it.
+    - Fixed mods without a name installing into a folder called "null-1.0".
+    - Fixed a mod sometimes showing up twice in the list after installing.
+    - Fixed backup files like `mod_info.json.bak` showing up as mods.
+    - Fixed installing a password-protected archive hanging.
+    - Fixed temporary files being left behind after opening archives.
 - Changed
   - Default ship viewer background is now space4 (darker).
   - You may now hit `/` to focus the searchbar on all pages.
@@ -33,6 +51,9 @@
   - Sorting the mod grid by version now works too, but why would you do that.
   - Updated Sentry (opt-in error reporting library) to hopefully not spawn Powershell instances on launch.
   - Migrated to a new schema of the mod catalog.
+  - Clearer warning when trying to drag'n'drop to install a mod while the game is running.
+  - The mod audit log now keeps up to 25,000 entries (5 MB).
+  - Mods you've force-version-updated now show the original version on the Mods tab instead of `**`. 
 
 # 1.7.0
 - Added

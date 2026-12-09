@@ -6,7 +6,7 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0
-  flutter: '3.50.1'
+  flutter: '3.50.2'
 
 # To automatically upgrade your package dependencies to the latest versions,
 # consider running `flutter pub upgrade --major-versions`. Alternatively,

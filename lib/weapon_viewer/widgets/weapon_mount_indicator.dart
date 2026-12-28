@@ -9,7 +9,7 @@ import 'weapon_image_cell.dart';
 /// shapes used in Starsector's weapon codex/tooltip.
 ///
 /// The shapes encode slot compatibility:
-///   Diamond = Ballistic, Square = Energy, Circle = Missile.
+///   Square = Ballistic, Circle = Energy, Diamond = Missile.
 /// Hybrid types overlay the shapes of each compatible slot type.
 /// Larger weapon sizes draw more concentric rings (1/2/3 for S/M/L).
 class WeaponMountIndicator extends StatelessWidget {
@@ -87,7 +87,8 @@ class WeaponMountIndicator extends StatelessWidget {
 
 // ─────────────── Colors (from com.fs.starfarer.O0OO) ───────────────
 
-const _mountColors = <String, Color>{
+/// The game's weapon mount colors, by weapon type.
+const weaponMountColors = <String, Color>{
   'BALLISTIC': Color(0xFFFFD700),
   'ENERGY': Color(0xFF46C8FF),
   'MISSILE': Color(0xFF9BFF00),
@@ -117,7 +118,7 @@ class _MountShapePainter extends CustomPainter {
     final baseRadius = (canvasSize.width / 2) - strokeWeight;
     const baseAlpha = 0.5;
 
-    final color = _mountColors[weaponType] ?? Colors.white;
+    final color = weaponMountColors[weaponType] ?? Colors.white;
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
@@ -158,28 +159,30 @@ class _MountShapePainter extends CustomPainter {
           _drawCircle,
         ], innerScale: 0.71);
       case 'HYBRID':
-        // Energy (square) + Missile (circle) — fits Ballistic/Energy slots.
+        // Energy (circle) + Ballistic (square).
         _drawComposite(canvas, baseRadius, strokeWeight, baseAlpha, color, [
           _drawCircle,
           _drawSquare,
         ], innerScale: 0.71);
       case 'SYNERGY':
-        // Energy (square) + Ballistic (diamond).
+        // Energy (circle) + Missile (diamond).
+        _drawComposite(canvas, baseRadius, strokeWeight, baseAlpha, color, [
+          _drawCircle,
+          _drawDiamond,
+        ], innerScale: 0.71);
+      case 'COMPOSITE':
+        // Ballistic (square) + Missile (diamond) — same size.
         _drawComposite(canvas, baseRadius, strokeWeight, baseAlpha, color, [
           _drawSquare,
           _drawDiamond,
-        ], innerScale: 0.64);
-      case 'COMPOSITE':
-        // Ballistic (diamond) + Missile (circle) — same size.
-        _drawComposite(canvas, baseRadius, strokeWeight, baseAlpha, color, [
-          _drawDiamond,
-          _drawCircle,
         ], innerScale: 1.0);
       case 'UNIVERSAL':
-        // Single square at 70% alpha.
-        final sizeData = _singleLayerSize;
-        final paint = _makePaint(color, baseAlpha * 0.7, strokeWeight);
-        _drawSquare(canvas, sizeData * baseRadius, paint);
+        // Energy (circle) + Ballistic (square) + Missile (diamond).
+        _drawComposite(canvas, baseRadius, strokeWeight, baseAlpha, color, [
+          _drawCircle,
+          _drawSquare,
+          _drawDiamond,
+        ], innerScale: 0.71);
     }
 
     canvas.restore();
@@ -240,7 +243,7 @@ class _MountShapePainter extends CustomPainter {
     };
   }
 
-  // Size factor for composite/universal single-layer shapes.
+  // Size factor for mixed-type mounts, which have no size rings.
   double get _singleLayerSize => switch (weaponSize) {
     'LARGE' => 1.0,
     'MEDIUM' => 0.75,
@@ -249,7 +252,7 @@ class _MountShapePainter extends CustomPainter {
 
   // ── Shape primitives ──
 
-  /// Diamond (rotated square) — represents Ballistic.
+  /// Diamond (rotated square) — represents Missile.
   static void _drawDiamond(Canvas canvas, double radius, Paint paint) {
     final path = Path()
       ..moveTo(-radius, 0)
@@ -260,7 +263,7 @@ class _MountShapePainter extends CustomPainter {
     canvas.drawPath(path, paint);
   }
 
-  /// Axis-aligned square — represents Energy.
+  /// Axis-aligned square — represents Ballistic.
   static void _drawSquare(Canvas canvas, double radius, Paint paint) {
     canvas.drawRect(
       Rect.fromCenter(
@@ -272,7 +275,7 @@ class _MountShapePainter extends CustomPainter {
     );
   }
 
-  /// Circle — represents Missile.
+  /// Circle — represents Energy.
   static void _drawCircle(Canvas canvas, double radius, Paint paint) {
     canvas.drawCircle(Offset.zero, radius, paint);
   }

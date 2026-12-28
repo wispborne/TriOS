@@ -36,6 +36,7 @@ import 'package:trios/utils/logging.dart';
 import 'package:trios/viewer_cache/graphics_index_manager.dart';
 import 'package:trios/weapon_viewer/models/weapon.dart';
 import 'package:trios/weapon_viewer/weapons_manager.dart';
+import 'package:trios/weapon_viewer/widgets/weapon_mount_indicator.dart';
 import 'package:trios/widgets/broken_ship_image_widget.dart';
 import 'package:trios/widgets/moving_tooltip.dart';
 import 'package:trios/widgets/popup_style_menu_anchor.dart';
@@ -316,17 +317,11 @@ class _ShipBlueprintViewState extends ConsumerState<ShipBlueprintView>
   Map<String, Weapon> _weaponsMap = const {};
   Map<String, Hullmod> _hullmodsMap = const {};
 
-  static const _slotColors = <String, Color>{
-    'ENERGY': Colors.cyan,
-    'MISSILE': Colors.lime,
+  static final _slotColors = <String, Color>{
+    ...weaponMountColors,
     'DECORATIVE': Colors.red,
     'SYSTEM': Colors.grey,
     'BUILT_IN': Color(0xFFD0D0D0),
-    'HYBRID': Colors.orange,
-    'BALLISTIC': Color(0xFFFFAA33),
-    'COMPOSITE': Colors.orange,
-    'SYNERGY': Colors.cyan,
-    'UNIVERSAL': Colors.white,
     'STATION_MODULE': Colors.amber,
   };
 
